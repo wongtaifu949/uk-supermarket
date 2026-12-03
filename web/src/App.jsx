@@ -482,6 +482,19 @@ export default function App() {
 
   const handleClearBasket = () => setBasket({});
 
+  const handleResetFilters = () => {
+    setRawQuery("");
+    setDebouncedQuery("");
+    setSelectedCat("all");
+    setSelectedPack("all");
+    setSelectedBrand("all");
+    setOnlyMatched(false);
+    setHideClearance(false);
+    setHideExpiredOnly(false);
+    setSelectedStores(new Set(ALL_STORE_IDS));
+    setOnlyInStock(true);
+  };
+
   return (
     <div className="app-shell">
       <header className="top-header">
@@ -809,7 +822,7 @@ export default function App() {
           <div className="clearance-banner">
             <div>
               <strong>🏷️ 臨期 / 清貨尋寶專區：</strong>
-              集合四間超市所有標示 <code>Best Before</code>、臨期或已過最佳食用日期嘅特價減價貨（含全店各類食品）。落單前請留意每行標示嘅 BBE 日期！
+              集合五間超市所有標示 <code>Best Before</code>、臨期或已過最佳食用日期嘅特價減價貨（含全店各類食品）。落單前請留意每行標示嘅 BBE 日期！
             </div>
           </div>
         )}
@@ -854,12 +867,19 @@ export default function App() {
 
         {/* Loading / Error / Empty / Grid */}
         {loading ? (
-          <div className="state-box">正在載入四間英國亞超商品資料庫...</div>
+          <div className="state-box">正在載入五間英國亞超商品資料庫...</div>
         ) : error ? (
           <div className="state-box error">{error}</div>
         ) : filteredResults.length === 0 ? (
           <div className="state-box">
-            找不到符合條件的商品。你可以試下放寬搜尋字眼、切換「只顯示有貨」，或重設店舖與分類篩選。
+            <p>找不到符合條件的商品。你可以試下放寬搜尋字眼、切換「只顯示有貨」，或重設店舖與分類篩選。</p>
+            <button
+              type="button"
+              className="reset-filters-btn"
+              onClick={handleResetFilters}
+            >
+              一鍵重設所有篩選
+            </button>
           </div>
         ) : (
           <>
@@ -912,7 +932,7 @@ export default function App() {
               className="floating-open-btn"
               onClick={() => setBasketOpen(true)}
             >
-              <span>比對 4 間店連運費總計</span>
+              <span>比對 5 間店連運費總計</span>
               <ArrowRight size={15} />
             </button>
           </div>

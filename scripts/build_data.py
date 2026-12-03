@@ -266,6 +266,7 @@ BRAND_PHRASES = [
     (r"\bsoysauce\b", "soy sauce"),
     (r"\bsesameseed\b", "sesame"),
     (r"\bcrispy\b", "crispy"),
+    (r"\bsalted\s*egg\b", "saltedegg"),
 ]
 
 STEM_MAP = {
@@ -517,6 +518,10 @@ VARIANT_TOKENS = {
     "beancurd", "kelp", "kombu", "walnut", "chestnut", "ginkgo", "chrysanthemum",
     "hawthorn", "cinnamon", "anise", "clove", "cumin", "cardamom", "edamame",
     "abalone", "clam", "anchovy", "bonito", "bamboo", "radish", "mung", "adzuki",
+    # Snack / crisp / seasoning flavors so distinct flavors never cross-match
+    "original", "okonomiyaki", "consomme", "pizza", "butter", "salt", "scallion",
+    "onion", "lime", "mayo", "mayonnaise", "takoyaki", "barbecue", "nori",
+    "truffle", "saltedegg", "lobster", "squid", "cuttlefish",
 }
 
 
@@ -583,15 +588,15 @@ def extract_size_and_pack(name_zh, name_en, cats_text):
             is_bundle = True
 
     pack_count = 1
-    # e.g., "80g x 5" or "5 x 140g" or "Box of 12" or "5包裝" or "[一份15杯]" or "【一箱24枝】"
-    m_mult_after = re.search(r"(?:g|kg|ml|l)\s*[x×*]\s*(\d+)\b", low)
+    # e.g., "80g x 5" (but not "1.5g x 20 T/B") or "5 x 140g" or "Box of 12" or "5包裝"
+    m_mult_after = re.search(r"(?:g|kg|ml|l)\s*[x×*]\s*(\d+)\b(?!\s*(?:t\s*/\s*b|tea\s*bags?|tb)\b)", low)
     m_mult_before = re.search(r"\b(\d+)\s*[x×*]\s*\d+(?:\.\d+)?\s*(?:g|kg|ml|l)\b", low)
     m_box_of = re.search(r"\b(?:box|case|pack|carton)\s*of\s*(\d+)\b", low)
     m_zh_pack = re.search(
         r"(?:一箱|一份|每箱|每份|共)?\s*(\d+)\s*(?:包裝|袋裝|杯裝|碗裝|罐裝|樽裝|支裝|枝裝|盒裝|瓶裝|入|包|杯|碗|罐|枝|支|盒|瓶|樽)",
         combined,
     )
-    m_en_pack = re.search(r"\b(\d+)\s*(?:packs?|pk|pcs|pieces?|bags?|cans?|bottles?|multipack)\b", low)
+    m_en_pack = re.search(r"\b(\d+)\s*(?:packs?|pk|bags?|cans?|bottles?|multipack)\b", low)
 
     for m in (m_mult_after, m_mult_before, m_box_of, m_zh_pack, m_en_pack):
         if m:
@@ -770,7 +775,7 @@ def classify_mvp_category(o):
     # 7. Ready-to-Drink Beverages / Vita / Tea / Milk Tea / Soda / Juice
     is_drink_cat = bool(re.search(r"\b(drink|beverage|soft\s*drink|tea|coffee|juice|soda|milk\s*tea)\b|饮品|饮料|茶|汽水|果汁", rc))
     not_non_drink = not re.search(
-        r"\b(tea\s*bag|loose\s*leaf|tea\s*leaves|syrup|powder|mix|pearl|tapioca|coconut\s*milk|condensed\s*milk|evaporated\s*milk|biscuit|cookie|cake|candy|chocolate|mochi|gummy|ice\s*cream|noodle|sauce|oil|vinegar|dumpling|soup|jelly|pudding)\b"
+        r"\b(tea\s*bags?|t\s*/\s*b|loose\s*leaf|tea\s*leaves|syrup|powder|mix|pearl|tapioca|coconut\s*milk|condensed\s*milk|evaporated\s*milk|biscuit|cookie|cake|candy|chocolate|mochi|gummy|ice\s*cream|noodle|sauce|oil|vinegar|dumpling|soup|jelly|pudding)\b"
         r"|茶包|茶叶|糖浆|冲剂|粉|珍珠粉圆|椰浆|炼乳|饼干|蛋糕|糖|巧克力|朱古力|麻薯|雪糕|雪条|面|酱|饺|包|糕|汤",
         nm,
     )

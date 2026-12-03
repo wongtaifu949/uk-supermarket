@@ -14,19 +14,19 @@ HEADERS = {
     "Accept": "application/json",
 }
 
-# Targeted collections matching the 7 curated MVP categories + general offers
+# Targeted collections ordered so all 7 curated MVP categories are covered before rate limits hit
 MVP_COLLECTIONS = [
     "instant-noodles-ramen",
-    "asian-noodles",
-    "asian-crisp",
-    "asian-seaweed-snacks",
+    "asian-sauces",
     "asian-drinks",
+    "asian-crisp",
     "asian-hot-pot-soup-base",
-    "asian-hot-pot-soups",
     "asian-dried-food",
     "asian-herbal-tonic-soup",
-    "asian-sauces",
     "asian-dry-seasoning",
+    "asian-seaweed-snacks",
+    "asian-noodles",
+    "asian-hot-pot-soups",
     "asian-seasoning-oil",
 ]
 
@@ -50,7 +50,8 @@ def _to_float(val):
 def fetch_collection(session, handle, scope, max_pages_per_col, seen_ids, out_list):
     url = f"{BASE_URL}/collections/{handle}/products.json"
     page = 1
-    cap = min(max_pages_per_col, 2) if max_pages_per_col else 2
+    default_cap = 1 if scope == "mvp" else 2
+    cap = min(max_pages_per_col, 2) if max_pages_per_col else default_cap
     added = 0
     rate_limited = False
 

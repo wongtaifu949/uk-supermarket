@@ -40,6 +40,7 @@ jobs:
           git add data/ web/public/data/catalog.json
           if ! git diff --staged --quiet; then
             git commit -m "chore: daily price update ($(date -u +'%Y-%m-%d'))"
+            git pull --rebase --autostash origin main || true
             git push
           else
             echo "No data changes to commit."
