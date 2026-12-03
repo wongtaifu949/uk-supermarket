@@ -1,0 +1,271 @@
+import React, { useState } from "react";
+import {
+  ExternalLink,
+  Scale,
+  AlertTriangle,
+  Tag,
+  PackageCheck,
+  PackageX,
+  Plus,
+  Minus,
+  ShoppingCart,
+  Share2,
+  Check,
+} from "lucide-react";
+
+const STORE_META = {
+  "Wah Nam Hong": { label: "華南行", badgeClass: "store-wnh" },
+  "Oriental Mart": { label: "Oriental Mart", badgeClass: "store-om" },
+  Waso: { label: "Waso", badgeClass: "store-waso" },
+  "Starry Mart": { label: "Starry Mart", badgeClass: "store-sm" },
+};
+
+const CAT_META = {
+  packet_noodles: { label: "袋裝麵", unit: "包" },
+  cup_noodles: { label: "杯麵碗麵", unit: "杯" },
+  chips_snacks: { label: "薯片零食", unit: "件" },
+  drinks: { label: "飲品", unit: "支/盒" },
+};
+
+export default function ProductCard({
+  item,
+  visibleOffers,
+  basketQty = 0,
+  onAddToBasket,
+  onUpdateBasketQty,
+  isSpotlight = false,
+}) {
+  const [imgError, setImgError] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const offers = visibleOffers || item.offers;
+  const isMulti = offers.length >= 2;
+  const primaryCat = item.cats?.[0];
+  const catInfo = CAT_META[primaryCat] || { label: "", unit: "件" };
+  const pk = item.pk || 1;
+
+  const inStockOffers = offers.filter((o) => o.st);
+  const bestInStockPrice =
+    inStockOffers.length > 0 ? Math.min(...inStockOffers.map((o) => o.p)) : null;
+
+  const minPrice = offers.length > 0 ? Math.min(...offers.map((o) => o.p)) : null;
+  const maxPrice = offers.length > 0 ? Math.max(...offers.map((o) => o.p)) : null;
+  const crossStoreDiff =
+    isMulti && minPrice !== null && maxPrice !== null && maxPrice > minPrice
+      ? (maxPrice - minPrice).toFixed(2)
+      : null;
+
+  const maxPct = Math.max(0, ...offers.map((o) => (o.sale ? o.pct : 0)));
+
+  const handleShareItem = () => {
+    const shareUrl = `${window.location.origin}${window.location.pathname}?item=${encodeURIComponent(item.id)}`;
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(shareUrl).catch(() => {});
+    }
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1800);
+  };
+
+  return (
+    <article
+      className={`product-card ${isMulti ? "is-matched" : ""} ${
+        isSpotlight ? "is-spotlight" : ""
+      }`}
+    >
+      <div className="card-header">
+        <div className="thumb-wrap">
+          {item.img && !imgError ? (
+            <img
+              src={item.img}
+              alt={item.name}
+              loading="lazy"
+              onError={() => setImgError(true)}
+            />
+          ) : (
+            <div className="thumb-placeholder">亞超貨品</div>
+          )}
+          {maxPct > 0 && <span className="corner-sale-badge">-{maxPct}%</span>}
+        </div>
+
+        <div className="card-title-block">
+          <div className="card-badges">
+            {catInfo.label && (
+              <span className="badge badge-cat">{catInfo.label}</span>
+            )}
+            {pk > 1 && (
+              <span className="badge badge-pack">
+                {pk > 10 ? `${pk}入原箱` : `${pk}入多包裝`}
+              </span>
+            )}
+            {isMulti && (
+              <span className="badge badge-matched">
+                <Scale size={12} /> 跨店比價 · {offers.length} 間店
+              </span>
+            )}
+            {crossStoreDiff && (
+              <span className="badge badge-save">差價高達 £{crossStoreDiff}</span>
+            )}
+            {item.size && <span className="badge badge-size">{item.size}</span>}
+            {offers.some((o) => o.clr) && (
+              <span className="badge badge-clearance">
+                <AlertTriangle size={12} /> 臨期/過期清貨
+              </span>
+            )}
+          </div>
+
+          <h3 className="product-title" title={item.name}>
+            {item.name}
+          </h3>
+          {item.name_en && (
+            <p className="product-subtitle" title={item.name_en}>
+              {item.name_en}
+            </p>
+          )}
+        </div>
+
+        <div className="card-basket-action">
+          <div className="card-action-row">
+            <button
+              type="button"
+              className={`card-share-btn ${copied ? "copied" : ""}`}
+              onClick={handleShareItem}
+              title="複製此商品直達分享連結"
+              aria-label="分享此商品"
+            >
+              {copied ? <Check size={13} /> : <Share2 size={13} />}
+            </button>
+            {basketQty === 0 ? (
+              <button
+                type="button"
+                className="add-basket-btn"
+                onClick={() => onAddToBasket?.(item.id)}
+                title="加入格價清單以計算連運費總計"
+              >
+                <Plus size={13} />
+                <span>加入清單</span>
+              </button>
+            ) : (
+              <div className="inline-stepper" title="已加入格價清單">
+                <button
+                  type="button"
+                  className="step-btn"
+                  onClick={() => onUpdateBasketQty?.(item.id, basketQty - 1)}
+                  aria-label="減少數量"
+                >
+                  <Minus size={12} />
+                </button>
+                <span className="step-qty">
+                  <ShoppingCart size={11} /> {basketQty}
+                </span>
+                <button
+                  type="button"
+                  className="step-btn"
+                  onClick={() => onUpdateBasketQty?.(item.id, basketQty + 1)}
+                  aria-label="增加數量"
+                >
+                  <Plus size={12} />
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <div className="offers-list">
+        {offers.map((offer, idx) => {
+          const meta = STORE_META[offer.s] || {
+            label: offer.s,
+            badgeClass: "store-default",
+          };
+          const isCheapest =
+            isMulti &&
+            offer.st &&
+            bestInStockPrice !== null &&
+            Math.abs(offer.p - bestInStockPrice) < 0.001;
+
+          return (
+            <div
+              key={`${offer.s}-${idx}`}
+              className={`offer-row ${!offer.st ? "is-oos" : ""} ${
+                isCheapest ? "is-cheapest" : ""
+              }`}
+            >
+              <div className="offer-left">
+                <div className="offer-store-line">
+                  <span className={`store-pill ${meta.badgeClass}`}>
+                    {meta.label}
+                  </span>
+                  {isCheapest && <span className="cheapest-tag">最平</span>}
+                  {offer.low30 && (
+                    <span className="low30-tag" title="過去 30 日追蹤最低價">
+                      🔥 30日新低
+                    </span>
+                  )}
+                  {offer.drop > 0 && (
+                    <span className="drop-tag" title="較上次追蹤價錢下調">
+                      降 £{offer.drop.toFixed(2)}
+                    </span>
+                  )}
+                  {offer.clr && (
+                    <span className="mini-clr-tag" title="此店標示為臨期/已過最佳食用日期">
+                      臨期/清貨
+                    </span>
+                  )}
+                </div>
+                {isMulti && offer.n && offer.n !== item.name && (
+                  <div className="offer-store-name" title={offer.n}>
+                    {offer.n}
+                  </div>
+                )}
+              </div>
+
+              <div className="offer-right">
+                <div className="price-col">
+                  <div className="price-main-row">
+                    <span className={`price-now ${offer.sale ? "on-sale" : ""}`}>
+                      £{offer.p.toFixed(2)}
+                    </span>
+                    {offer.sale && (
+                      <span className="sale-pct-pill">
+                        <Tag size={10} /> -{offer.pct}%
+                      </span>
+                    )}
+                  </div>
+                  {offer.sale && offer.rp > offer.p && (
+                    <span className="price-was">原價 £{offer.rp.toFixed(2)}</span>
+                  )}
+                  {(offer.pk || 1) > 1 && offer.up !== undefined && (
+                    <span className="price-unit">
+                      平均 £{offer.up.toFixed(2)} / {catInfo.unit}
+                    </span>
+                  )}
+                </div>
+
+                <div className="stock-col">
+                  {offer.st ? (
+                    <span className="stock-pill in-stock">
+                      <PackageCheck size={12} /> 有貨
+                    </span>
+                  ) : (
+                    <span className="stock-pill out-stock">
+                      <PackageX size={12} /> 缺貨
+                    </span>
+                  )}
+                </div>
+
+                <a
+                  href={offer.u || "#"}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="buy-btn"
+                  title={`前往 ${meta.label} 購買`}
+                >
+                  去購買 <ExternalLink size={12} />
+                </a>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </article>
+  );
+}
