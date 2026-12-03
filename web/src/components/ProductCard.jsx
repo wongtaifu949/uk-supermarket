@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   ExternalLink,
   Scale,
@@ -11,6 +11,8 @@ import {
   ShoppingCart,
   Share2,
   Check,
+  ZoomIn,
+  X,
 } from "lucide-react";
 
 const STORE_META = {
@@ -25,6 +27,10 @@ const CAT_META = {
   cup_noodles: { label: "杯麵碗麵", unit: "杯" },
   chips_snacks: { label: "薯片零食", unit: "件" },
   drinks: { label: "飲品", unit: "支/盒" },
+  hotpot: { label: "打邊爐湯底", unit: "包" },
+  soup_dried: { label: "煲湯乾料", unit: "包" },
+  sauces: { label: "調味料・豉油", unit: "支/罐" },
+  clearance_other: { label: "清貨特價", unit: "件" },
 };
 
 export default function ProductCard({
@@ -37,6 +43,16 @@ export default function ProductCard({
 }) {
   const [imgError, setImgError] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [zoomOpen, setZoomOpen] = useState(false);
+
+  useEffect(() => {
+    if (!zoomOpen) return;
+    const onKey = (e) => {
+      if (e.key === "Escape") setZoomOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [zoomOpen]);
   const offers = visibleOffers || item.offers;
   const isMulti = offers.length >= 2;
   const primaryCat = item.cats?.[0];
@@ -72,19 +88,31 @@ export default function ProductCard({
       }`}
     >
       <div className="card-header">
-        <div className="thumb-wrap">
-          {item.img && !imgError ? (
+        {item.img && !imgError ? (
+          <button
+            type="button"
+            className="thumb-wrap is-zoomable"
+            onClick={() => setZoomOpen(true)}
+            title="點擊放大商品圖片"
+            aria-label={`放大查看 ${item.name} 圖片`}
+          >
             <img
               src={item.img}
               alt={item.name}
               loading="lazy"
               onError={() => setImgError(true)}
             />
-          ) : (
+            {maxPct > 0 && <span className="corner-sale-badge">-{maxPct}%</span>}
+            <span className="thumb-zoom-hint">
+              <ZoomIn size={13} />
+            </span>
+          </button>
+        ) : (
+          <div className="thumb-wrap">
             <div className="thumb-placeholder">亞超貨品</div>
-          )}
-          {maxPct > 0 && <span className="corner-sale-badge">-{maxPct}%</span>}
-        </div>
+            {maxPct > 0 && <span className="corner-sale-badge">-{maxPct}%</span>}
+          </div>
+        )}
 
         <div className="card-title-block">
           <div className="card-badges">
@@ -206,9 +234,25 @@ export default function ProductCard({
                     </span>
                   )}
                   {offer.clr && (
-                    <span className="mini-clr-tag" title="此店標示為臨期/已過最佳食用日期">
-                      臨期/清貨
-                    </span>
+                    offer.exp ? (
+                      <span
+                        className="mini-exp-tag"
+                        title="此店標示為已過最佳食用日期（Best Before）"
+                      >
+                        ⚠️ 已過最佳食用期
+                      </span>
+                    ) : offer.bbe ? (
+                      <span
+                        className="mini-bbe-tag"
+                        title={`最佳食用日期：${offer.bbe}`}
+                      >
+                        ⏳ BBE: {offer.bbe}
+                      </span>
+                    ) : (
+                      <span className="mini-clr-tag" title="此店標示為臨期/清貨特價">
+                        🏷️ 清貨特價
+                      </span>
+                    )
                   )}
                 </div>
                 {isMulti && offer.n && offer.n !== item.name && (
@@ -266,6 +310,36 @@ export default function ProductCard({
           );
         })}
       </div>
+
+      {zoomOpen && item.img && !imgError && (
+        <div
+          className="lightbox-backdrop"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setZoomOpen(false);
+          }}
+          role="dialog"
+          aria-modal="true"
+          aria-label={item.name}
+        >
+          <div className="lightbox-content">
+            <button
+              type="button"
+              className="lightbox-close"
+              onClick={() => setZoomOpen(false)}
+              aria-label="關閉放大圖片"
+            >
+              <X size={20} />
+            </button>
+            <img src={item.img} alt={item.name} className="lightbox-img" />
+            <div className="lightbox-caption">
+              <div className="lightbox-title">{item.name}</div>
+              {item.name_en && (
+                <div className="lightbox-subtitle">{item.name_en}</div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </article>
   );
 }

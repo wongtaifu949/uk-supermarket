@@ -479,6 +479,21 @@ def detect_clearance(text):
     return bool(CLEARANCE_RE.search(text or ""))
 
 
+def extract_bbe_label(text, is_expired=False):
+    if not text:
+        return "已過最佳食用期" if is_expired else ""
+    m = re.search(
+        r"(?:best\s*before|bbe|bb)\s*[:：\-]?\s*(\d{1,4}[/\-.]\d{1,2}(?:[/\-.]\d{2,4})?)",
+        text,
+        re.I,
+    )
+    if m:
+        return m.group(1).strip()
+    if is_expired:
+        return "已過最佳食用期"
+    return ""
+
+
 def extract_size_and_pack(name_zh, name_en, cats_text):
     combined = f"{name_zh} {name_en}"
     low = combined.lower()
@@ -575,26 +590,55 @@ def classify_categories(name_zh, name_en, raw_cats):
 
 
 def classify_mvp_category(o):
-    """Classify an offer into one of the 4 focused MVP categories, or return None."""
+    """Classify an offer into one of the 7 curated MVP categories, or return None."""
     nm = to_simplified(f"{o['name_zh']} {o['name_en']}").lower()
     rc = to_simplified(o["raw_cats"]).lower()
     combined = f"{nm} {rc}"
 
-    # Hard exclusions: alcohol & non-food / appliances / kitchenware
-    if re.search(
-        r"\b(soju|sake|beer|wine|whisky|whiskey|vodka|gin|baijiu|makgeolli|liquor|alcohol|abv|cider|shochu|umeshu|plum\s*wine)\b"
-        r"|烧酒|清酒|啤酒|梅酒|白酒|酒精|米酒|料酒|花雕|绍兴",
-        combined,
-    ):
-        return None
+    # Hard exclusions: non-food / appliances / kitchenware
     if re.search(
         r"\b(kitchen|appliance|tableware|stationery|beauty|skincare|plush|toy|figure|vape|pet|cooker|chopstick|spoon|mug|thermos|bottle\s*opener)\b"
         r"|家庭电器|厨房设备|烹饪用具|生活杂货|文具|护肤|玩具",
         rc,
+    ) or re.search(r"\b(rice\s*cooker|electric\s*pot|saucepan|frying\s*pan|wok|chopstick|spoon)\b|电锅|汤锅|炒锅|餐具|厨具", nm):
+        return None
+
+    # Exclude drinking alcohol (allow mirin / cooking wine in sauces)
+    is_cooking_wine = bool(re.search(r"\b(cooking\s*wine|mirin)\b|料酒|味醂", nm))
+    if not is_cooking_wine and re.search(
+        r"\b(soju|sake|beer|wine|whisky|whiskey|vodka|gin|baijiu|makgeolli|liquor|alcohol|abv|cider|shochu|umeshu|plum\s*wine)\b"
+        r"|烧酒|清酒|啤酒|梅酒|白酒|酒精|花雕|绍兴",
+        combined,
     ):
         return None
 
-    # 1 & 2. Packet / Cup Instant Noodles
+    # 1. Hotpot Soup Bases & Dipping (打邊爐湯底)
+    if (
+        re.search(
+            r"\b(hot\s*pot|hotpot|soup\s*base|malatang|shabu\s*shabu|sukiyaki\s*(?:soup|sauce|base)|suancai\s*fish)\b"
+            r"|火锅|打边炉|汤底|麻辣烫|酸菜鱼|冒菜|底料",
+            combined,
+        )
+        and not re.search(r"\b(noodle|ramen|rice\s*cake|tteokbokki|chip|crisp|snack)\b|即食面|杯面|碗面|薯片|年糕", nm)
+    ):
+        return "hotpot"
+
+    # 2. Soup & Dried Goods (煲湯乾料：桂圓、紅棗、冬菇、雪耳、腐竹等)
+    if (
+        re.search(
+            r"\b(dried\s*(?:longan|red\s*date|date|jujube|mushroom|shiitake|fungus|lotus|lily|goji|wolfberry|scallop|kelp|beancurd|bean\s*curd|tofu\s*skin)|goji\s*berr|red\s*dates?|jujube|lotus\s*seed|lily\s*bulb|snow\s*fungus|white\s*fungus|black\s*fungus|wood\s*ear|cordyceps|soup\s*(?:mix|pack|ingredient|herb))\b"
+            r"|红枣|南枣|蜜枣|桂圆|龙眼干|枸杞|淮山|莲子|百合|雪耳|银耳|木耳|冬菇|花菇|香菇|茶树菇|南北杏|玉竹|沙参|党参|茯苓|茨实|北芪|虫草|竹笙|瑶柱|干贝|海带|昆布|腐竹|枝竹|响铃|汤料|汤包|煲汤",
+            combined,
+        )
+        and not re.search(
+            r"\b(drink|tea|beverage|juice|candy|biscuit|cookie|cake|chip|crisp|noodle|ramen|ice\s*cream|mochi)\b"
+            r"|饮品|饮料|茶|汁|糖|饼干|蛋糕|薯片|拉面|即食面|杯面|麻薯|雪糕",
+            nm,
+        )
+    ):
+        return "soup_dried"
+
+    # 3 & 4. Packet / Cup Instant Noodles
     not_sauce = not re.search(
         r"(?:stir[\s-]*fry\s*)?(?:sauce|paste|seasoning|soup\s*base|oil|vinegar|marinade|powder)\b"
         r"|酱|汤底|底料|调味|油|醋|粉圆",
@@ -615,7 +659,25 @@ def classify_mvp_category(o):
         is_cup = bool(re.search(r"\b(cup|bowl|pot)\b|杯面|杯装|碗面|碗装|合味道|桶面|桶装|炒面王", nm))
         return "cup_noodles" if is_cup else "packet_noodles"
 
-    # 3. Chips / Crisps / Prawn Crackers / Seaweed & Crunchy Snacks
+    # 5. Sauces, Soy Sauce & Seasonings (調味料・豉油)
+    is_sauce_kw = bool(
+        re.search(
+            r"\b(soy\s*sauce|oyster\s*sauce|sesame\s*oil|chili\s*oil|chilli\s*oil|chili\s*sauce|chilli\s*sauce|fish\s*sauce|bean\s*paste|hoisin|teriyaki|ponzu|vinegar|mirin|miso|curry\s*(?:sauce|paste|mix|block|roux)|laoganma|lao\s*gan\s*ma|leekumkee|lee\s*kum\s*kee|cooking\s*wine|satay\s*sauce|xo\s*sauce|black\s*bean\s*sauce|plum\s*sauce|char\s*siu\s*sauce|fermented\s*bean\s*curd|tofu\s*curd|five\s*spice|pepper\s*salt|chicken\s*powder|dashi|seasoning|marinade|dressing|ketchup|mayonnaise|kewpie)\b"
+            r"|豉油|酱油|生抽|老抽|头抽|蚝油|麻油|芝麻油|花椒油|辣椒油|辣椒酱|豆瓣酱|沙茶酱|柱侯|海鲜酱|叉烧酱|甜面酱|腐乳|豆豉|鱼露|味醂|味噌|咖喱|咖哩|醋|料酒|老干妈|椒盐|五香粉|鸡粉|味精|鲣鱼粉|调味|鲜露",
+            nm,
+        )
+    )
+    is_sauce_cat = bool(re.search(r"\b(sauce|condiment|seasoning|spice|oil|vinegar)\b|酱油|调味|酱料", rc)) and bool(
+        re.search(r"\b(sauce|oil|paste|powder|salt|pepper|sugar|spice|soy)\b|酱|油|粉|盐|椒|糖", nm)
+    )
+    if (is_sauce_kw or is_sauce_cat) and not re.search(
+        r"\b(noodle|ramen|snack|chip|crisp|biscuit|cookie|cake|candy|chocolate|drink|beverage|tea|juice|soda|ice\s*cream|dumpling)\b"
+        r"|即食面|杯面|碗面|薯片|饼干|蛋糕|糖|巧克力|朱古力|饮品|饮料|汽水|饺",
+        nm,
+    ):
+        return "sauces"
+
+    # 6. Chips / Crisps / Prawn Crackers / Seaweed & Crunchy Snacks
     is_chip = bool(
         re.search(
             r"\b(potato\s*chip|potato\s*crisp|corn\s*chip|tortilla\s*chip|shrimp\s*chip|prawn\s*cracker|shrimp\s*cracker|calbee|pringles|lay'?s|jagabee|koikeya|crispy\s*seaweed|seaweed\s*snack|tempura\s*seaweed|popcorn|rice\s*cracker|senbei|chips|crisps|prawn\s*strips|shrimp\s*strips|super\s*ring|want\s*want|koala|pocky|pretz)\b"
@@ -630,7 +692,7 @@ def classify_mvp_category(o):
     ):
         return "chips_snacks"
 
-    # 4. Ready-to-Drink Beverages / Vita / Tea / Milk Tea / Soda / Juice
+    # 7. Ready-to-Drink Beverages / Vita / Tea / Milk Tea / Soda / Juice
     is_drink_cat = bool(re.search(r"\b(drink|beverage|soft\s*drink|tea|coffee|juice|soda|milk\s*tea)\b|饮品|饮料|茶|汽水|果汁", rc))
     not_non_drink = not re.search(
         r"\b(tea\s*bag|loose\s*leaf|tea\s*leaves|syrup|powder|mix|pearl|tapioca|coconut\s*milk|condensed\s*milk|evaporated\s*milk|biscuit|cookie|cake|candy|chocolate|mochi|gummy|ice\s*cream|noodle|sauce|oil|vinegar|dumpling|soup|jelly|pudding)\b"
@@ -677,6 +739,14 @@ def extract_mvp_brand(text):
         return "vita"
     if re.search(r"\btao\s*ti\b|\bito\s*en\b|\bsuntory\b|\bsangaria\b|\bgenki\s*forest\b|\bnongfu\s*spring\b|道地|伊藤园|三得利|农夫山泉|元气森林", s):
         return "tea_drinks"
+    if re.search(r"\blee\s*kum\s*kee\b|\bleekumkee\b|李锦记", s):
+        return "leekumkee"
+    if re.search(r"\blao\s*gan\s*ma\b|\blaoganma\b|老干妈", s):
+        return "laoganma"
+    if re.search(r"\bhai\s*di\s*lao\b|\bhaidilao\b|海底捞", s):
+        return "haidilao"
+    if re.search(r"\bkikkoman\b|\bpearl\s*river\s*bridge\b|\bhaday\b|\bhaitian\b|\bamoy\b|龟甲万|万字|珠江桥|海天|淘大", s):
+        return "kikkoman_soy"
     return ""
 
 
@@ -875,6 +945,7 @@ def enrich_offers(offers):
         full_text = f"{o['name_zh']} {o['name_en']} {o['raw_cats']}"
         o["clearance"] = detect_clearance(full_text)
         o["is_expired"] = bool(EXPIRED_RE.search(full_text))
+        o["bbe"] = extract_bbe_label(f"{o['name_zh']} {o['name_en']}", o["is_expired"]) if o["clearance"] else ""
 
         sz = extract_size_and_pack(o["name_zh"], o["name_en"], o["raw_cats"])
         o.update(sz)
@@ -1139,6 +1210,10 @@ def build_catalog_entries(clusters):
                 "u": o["url"],
                 "n": o["name"],
             }
+            if o.get("bbe"):
+                offer_obj["bbe"] = o["bbe"]
+            if o.get("is_expired"):
+                offer_obj["exp"] = True
             if o.get("low30"):
                 offer_obj["low30"] = True
             if o.get("drop", 0) > 0:
@@ -1281,6 +1356,9 @@ def main():
                 if m_cat:
                     o["cats"] = [m_cat]
                     filtered.append(o)
+                elif o["clearance"] and o["in_stock"]:
+                    o["cats"] = ["clearance_other"]
+                    filtered.append(o)
             offers = filtered
 
         all_offers.extend(offers)
@@ -1310,9 +1388,12 @@ def main():
     entries, matched_count = build_catalog_entries(clusters)
 
     cat_counts = Counter()
+    clearance_in_stock_cnt = 0
     for e in entries:
         for c in e["cats"]:
             cat_counts[c] += 1
+        if any(o["clr"] and o["st"] for o in e["offers"]):
+            clearance_in_stock_cnt += 1
 
     os.makedirs(os.path.dirname(OUT_PATH), exist_ok=True)
     payload = {
@@ -1323,6 +1404,7 @@ def main():
             "total_entries": len(entries),
             "total_offers": len(all_offers),
             "matched_groups": matched_count,
+            "clearance_in_stock": clearance_in_stock_cnt,
             "cat_counts": dict(cat_counts),
             "stores": store_stats,
         },

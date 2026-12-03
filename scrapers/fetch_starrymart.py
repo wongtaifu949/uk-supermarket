@@ -49,6 +49,7 @@ TOP_CATEGORIES = [
 ]
 
 MVP_CATEGORIES = [
+    ("Cooking", "https://starrymart.co.uk/cooking.html"),
     ("Noodles", "https://starrymart.co.uk/noodles.html"),
     ("Confectionery & Snacks", "https://starrymart.co.uk/confectionery-snacks.html"),
     ("Drinks", "https://starrymart.co.uk/drinks.html"),

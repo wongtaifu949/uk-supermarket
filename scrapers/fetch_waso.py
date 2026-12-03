@@ -41,6 +41,10 @@ MVP_CATEGORIES = [
     ("Snacks", "/categories/Snacks"),
     ("Snacks & Confectionery", "/categories/Snacks-and-Confectionery"),
     ("Beverage", "/categories/Beverage"),
+    ("Seasoning & Condiments", "/categories/Seasoning-and-Condiments"),
+    ("Soup, Miso & Curry", "/categories/Soup-Miso-soup-and-Curry"),
+    ("Powdered, Dried & Canned", "/categories/Powdered-Dried-and-Canned-Food"),
+    ("Inspiration & Offers", "/categories/Inspiration--Offers"),
 ]
 
 

@@ -16,6 +16,7 @@ import {
   ArrowRight,
   Share2,
   Check,
+  Tag,
 } from "lucide-react";
 import ProductCard from "./components/ProductCard.jsx";
 import BasketDrawer from "./components/BasketDrawer.jsx";
@@ -39,6 +40,9 @@ const CATEGORIES = [
   { id: "cup_noodles", label: "杯麵・碗麵" },
   { id: "chips_snacks", label: "薯片・蝦條・脆片" },
   { id: "drinks", label: "飲品・維他・茶飲" },
+  { id: "hotpot", label: "打邊爐湯底" },
+  { id: "soup_dried", label: "煲湯乾料" },
+  { id: "sauces", label: "調味料・豉油" },
 ];
 
 const PACK_TYPES = [
@@ -60,16 +64,21 @@ const BRANDS = [
   { id: "lays_pringles", label: "樂事 / Pringles" },
   { id: "vita", label: "維他" },
   { id: "tea_drinks", label: "道地 / 伊藤園 / Suntory" },
+  { id: "leekumkee", label: "李錦記" },
+  { id: "laoganma", label: "老乾媽" },
+  { id: "haidilao", label: "海底撈" },
+  { id: "kikkoman_soy", label: "龜甲萬 / 珠江橋 / 海天" },
 ];
 
 const QUICK_SEARCHES = [
   "出前一丁",
   "三養火雞麵",
-  "辛拉麵",
-  "營多撈麵",
-  "合味道",
+  "海底撈",
+  "老乾媽",
+  "李錦記",
+  "紅棗",
+  "桂圓",
   "卡樂B",
-  "熱浪",
   "維他檸檬茶",
 ];
 
@@ -91,15 +100,18 @@ const ALL_STORE_IDS = STORES.map((s) => s.id);
 function readInitialFiltersFromUrl() {
   try {
     const params = new URLSearchParams(window.location.search);
-    const tab = params.get("tab") === "sale" ? "sale" : "search";
+    const rawTab = params.get("tab");
+    const tab = ["search", "sale", "clearance"].includes(rawTab) ? rawTab : "search";
     const q = params.get("q") || "";
     const item = params.get("item") || "";
     const cat = params.get("cat") || "all";
     const pack = params.get("pack") || "all";
     const brand = params.get("brand") || "all";
-    const sort = params.get("sort") || (tab === "sale" ? "discount_desc" : "default");
+    const defaultSort = tab === "sale" || tab === "clearance" ? "discount_desc" : "default";
+    const sort = params.get("sort") || defaultSort;
     const stock = params.get("stock") !== "0";
     const clr = params.get("clr") === "1";
+    const noExp = params.get("no_exp") === "1";
     const matched = params.get("matched") === "1";
     const storesParam = params.get("stores");
     let stores = new Set(ALL_STORE_IDS);
@@ -110,7 +122,7 @@ function readInitialFiltersFromUrl() {
         .filter((s) => ALL_STORE_IDS.includes(s));
       if (parsed.length > 0) stores = new Set(parsed);
     }
-    return { tab, q, item, cat, pack, brand, sort, stock, clr, matched, stores };
+    return { tab, q, item, cat, pack, brand, sort, stock, clr, noExp, matched, stores };
   } catch {
     return {
       tab: "search",
@@ -122,6 +134,7 @@ function readInitialFiltersFromUrl() {
       sort: "default",
       stock: true,
       clr: false,
+      noExp: false,
       matched: false,
       stores: new Set(ALL_STORE_IDS),
     };
@@ -144,6 +157,7 @@ export default function App() {
   const [selectedBrand, setSelectedBrand] = useState(initFilters.brand);
   const [onlyInStock, setOnlyInStock] = useState(initFilters.stock);
   const [hideClearance, setHideClearance] = useState(initFilters.clr);
+  const [hideExpiredOnly, setHideExpiredOnly] = useState(initFilters.noExp);
   const [onlyMatched, setOnlyMatched] = useState(initFilters.matched);
   const [sortBy, setSortBy] = useState(initFilters.sort);
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
@@ -184,10 +198,12 @@ export default function App() {
       if (selectedCat !== "all") params.set("cat", selectedCat);
       if (selectedPack !== "all") params.set("pack", selectedPack);
       if (selectedBrand !== "all") params.set("brand", selectedBrand);
-      const defaultSort = activeTab === "sale" ? "discount_desc" : "default";
+      const defaultSort =
+        activeTab === "sale" || activeTab === "clearance" ? "discount_desc" : "default";
       if (sortBy !== defaultSort) params.set("sort", sortBy);
       if (!onlyInStock) params.set("stock", "0");
       if (hideClearance) params.set("clr", "1");
+      if (hideExpiredOnly) params.set("no_exp", "1");
       if (onlyMatched) params.set("matched", "1");
       if (selectedStores.size < ALL_STORE_IDS.length) {
         params.set("stores", Array.from(selectedStores).join(","));
@@ -208,6 +224,7 @@ export default function App() {
     sortBy,
     onlyInStock,
     hideClearance,
+    hideExpiredOnly,
     onlyMatched,
     selectedStores,
   ]);
@@ -247,11 +264,11 @@ export default function App() {
   // Reset pagination when filters change
   useEffect(() => {
     setVisibleCount(PAGE_SIZE);
-  }, [activeTab, selectedStores, selectedCat, selectedPack, selectedBrand, onlyInStock, hideClearance, onlyMatched, sortBy]);
+  }, [activeTab, selectedStores, selectedCat, selectedPack, selectedBrand, onlyInStock, hideClearance, hideExpiredOnly, onlyMatched, sortBy]);
 
   const handleTabChange = (tab) => {
     setActiveTab(tab);
-    if (tab === "sale" && sortBy === "default") {
+    if ((tab === "sale" || tab === "clearance") && sortBy === "default") {
       setSortBy("discount_desc");
     } else if (tab === "search" && sortBy === "discount_desc" && !debouncedQuery) {
       setSortBy("default");
@@ -305,14 +322,19 @@ export default function App() {
         continue;
       }
 
-      // Filter individual offers according to store, stock, clearance, and sale tab
+      // Filter individual offers according to store, stock, clearance, and active tab
       const validOffers = [];
       for (let j = 0; j < item.offers.length; j++) {
         const o = item.offers[j];
         if (!selectedStores.has(o.s)) continue;
         if (onlyInStock && !o.st) continue;
-        if (hideClearance && o.clr) continue;
-        if (activeTab === "sale" && !o.sale) continue;
+        if (activeTab === "clearance") {
+          if (!o.clr) continue;
+          if (hideExpiredOnly && o.exp) continue;
+        } else {
+          if (hideClearance && o.clr) continue;
+          if (activeTab === "sale" && !o.sale) continue;
+        }
         validOffers.push(o);
       }
 
@@ -385,6 +407,7 @@ export default function App() {
     selectedStores,
     onlyInStock,
     hideClearance,
+    hideExpiredOnly,
     activeTab,
     onlyMatched,
     sortBy,
@@ -469,7 +492,7 @@ export default function App() {
                 <span className="title-tag">BETA</span>
               </h1>
               <p className="app-subtitle">
-                精選格價：袋裝即食麵 · 杯麵碗麵 · 薯片零食 · 飲品維他（華南行 · Oriental Mart · Waso · Starry Mart）
+                即食麵 · 薯片飲品 · 打邊爐湯底 · 煲湯乾料 · 豉油調味 · 臨期清貨（華南行 · Oriental Mart · Waso · Starry Mart）
               </p>
             </div>
             <div className="meta-badges">
@@ -522,6 +545,23 @@ export default function App() {
                 </span>
               )}
             </button>
+            <button
+              type="button"
+              className={`tab-btn tab-clearance ${
+                activeTab === "clearance" ? "active" : ""
+              }`}
+              onClick={() => handleTabChange("clearance")}
+            >
+              <Tag size={16} />
+              臨期 / 清貨尋寶榜
+              {catalog?.meta?.clearance_in_stock !== undefined && (
+                <span className="tab-count">
+                  {activeTab === "clearance" && !loading
+                    ? filteredResults.length.toLocaleString()
+                    : catalog.meta.clearance_in_stock.toLocaleString()}
+                </span>
+              )}
+            </button>
           </div>
         </div>
       </header>
@@ -567,7 +607,7 @@ export default function App() {
               className="search-input"
               value={rawQuery}
               onChange={(e) => setRawQuery(e.target.value)}
-              placeholder="輸入中文或英文搜尋（例如：出前一丁、三養火雞麵、合味道、卡樂B、維他檸檬茶）..."
+              placeholder="輸入中文或英文搜尋（例如：出前一丁、海底撈湯底、紅棗桂圓、李錦記豉油、維他檸檬茶）..."
               aria-label="中英文商品搜尋"
             />
             {rawQuery && (
@@ -720,14 +760,25 @@ export default function App() {
                 <Scale size={14} /> 只睇跨店同款比價
               </label>
 
-              <label className={`toggle-chip ${hideClearance ? "on-warn" : ""}`}>
-                <input
-                  type="checkbox"
-                  checked={hideClearance}
-                  onChange={(e) => setHideClearance(e.target.checked)}
-                />
-                <AlertTriangle size={14} /> 隱藏臨期 / 已過最佳食用日期
-              </label>
+              {activeTab === "clearance" ? (
+                <label className={`toggle-chip ${hideExpiredOnly ? "on-warn" : ""}`}>
+                  <input
+                    type="checkbox"
+                    checked={hideExpiredOnly}
+                    onChange={(e) => setHideExpiredOnly(e.target.checked)}
+                  />
+                  <AlertTriangle size={14} /> 只睇未過期臨期貨（隱藏已過最佳食用期）
+                </label>
+              ) : (
+                <label className={`toggle-chip ${hideClearance ? "on-warn" : ""}`}>
+                  <input
+                    type="checkbox"
+                    checked={hideClearance}
+                    onChange={(e) => setHideClearance(e.target.checked)}
+                  />
+                  <AlertTriangle size={14} /> 隱藏臨期 / 已過最佳食用日期
+                </label>
+              )}
             </div>
 
             <div className="sort-wrap">
@@ -752,11 +803,25 @@ export default function App() {
           </div>
         </section>
 
+        {/* Clearance Banner */}
+        {activeTab === "clearance" && !loading && (
+          <div className="clearance-banner">
+            <div>
+              <strong>🏷️ 臨期 / 清貨尋寶專區：</strong>
+              集合四間超市所有標示 <code>Best Before</code>、臨期或已過最佳食用日期嘅特價減價貨（含全店各類食品）。落單前請留意每行標示嘅 BBE 日期！
+            </div>
+          </div>
+        )}
+
         {/* Results Status */}
         {!loading && !error && (
           <div className="results-summary">
             <span>
-              {activeTab === "sale" ? "🔥 特賣榜共有 " : "共搵到 "}
+              {activeTab === "sale"
+                ? "🔥 特賣榜共有 "
+                : activeTab === "clearance"
+                  ? "🏷️ 清貨尋寶區共有 "
+                  : "共搵到 "}
               <strong>{filteredResults.length.toLocaleString()}</strong> 件商品
               {matchedInResults > 0 && (
                 <>

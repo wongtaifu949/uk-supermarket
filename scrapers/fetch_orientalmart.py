@@ -62,11 +62,19 @@ MVP_SEED_CATEGORIES = [
     "bubble-tea-drinks",
     "health-beverages",
     "milk-teas",
+    "sauces",
+    "hot-pot",
+    "dried-chinese-soup-ingredients",
+    "cooking-oils",
+    "clearance",
+    "offers",
+    "price-drop",
     "special-offer",
 ]
 
 MVP_HANDLE_RE = re.compile(
-    r"noodle|ramen|buldak|snack|chip|crisp|biscuit|seaweed|drink|tea|beverage|soda|juice|offer",
+    r"noodle|ramen|buldak|snack|chip|crisp|biscuit|seaweed|drink|tea|beverage|soda|juice|offer|"
+    r"sauce|soy|oil|vinegar|hot-pot|soup|dried|mushroom|clearance|price-drop",
     re.I,
 )
 
@@ -161,7 +169,7 @@ def fetch_all_orientalmart(scope="all", max_pages=None):
     seeds = MVP_SEED_CATEGORIES if scope == "mvp" else SEED_CATEGORIES
     effective_max = max_pages
     if scope == "mvp":
-        effective_max = 60 if max_pages is None else min(max_pages, 60)
+        effective_max = 90 if max_pages is None else min(max_pages, 90)
 
     queue = deque(seeds)
     visited = set()
