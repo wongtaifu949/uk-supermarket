@@ -32,6 +32,7 @@ const STORES = [
   { id: "Oriental Mart", label: "Oriental Mart" },
   { id: "Waso", label: "Waso" },
   { id: "Starry Mart", label: "Starry Mart" },
+  { id: "HiYou", label: "HiYou" },
 ];
 
 const CATEGORIES = [
@@ -492,7 +493,7 @@ export default function App() {
                 <span className="title-tag">BETA</span>
               </h1>
               <p className="app-subtitle">
-                即食麵 · 薯片飲品 · 打邊爐湯底 · 煲湯乾料 · 豉油調味 · 臨期清貨（華南行 · Oriental Mart · Waso · Starry Mart）
+                即食麵 · 薯片飲品 · 打邊爐湯底 · 煲湯乾料 · 豉油調味 · 臨期清貨（華南行 · Oriental Mart · Waso · Starry Mart · HiYou）
               </p>
             </div>
             <div className="meta-badges">

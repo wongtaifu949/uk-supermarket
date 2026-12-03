@@ -3,6 +3,7 @@ export const STORE_IDS = [
   "Oriental Mart",
   "Waso",
   "Starry Mart",
+  "HiYou",
 ];
 
 export const STORE_LABELS = {
@@ -10,6 +11,7 @@ export const STORE_LABELS = {
   "Oriental Mart": "Oriental Mart",
   Waso: "Waso",
   "Starry Mart": "Starry Mart",
+  HiYou: "HiYou",
 };
 
 export const REGIONS = [
@@ -43,6 +45,12 @@ export const SHIPPING_RULES = {
     isHardMinimum: false,
     note: "£55 免運（25kg 內）；未滿 £55 標準運費 £3.99（<6kg）至 £5.99",
   },
+  HiYou: {
+    threshold: null,
+    isHardMinimum: false,
+    noFreeThreshold: true,
+    note: "全英乾貨 DPD 標準速遞劃一 £6.50（26kg 內，無免運門檻）",
+  },
 };
 
 function round2(n) {
@@ -63,6 +71,7 @@ export function calculateStoreShipping(storeId, subtotal, region = "uk") {
       isFree: cleanSubtotal > 0,
       underMin: false,
       isHardMinimum: false,
+      noFreeThreshold: false,
       remaining: 0,
       progressPct: 100,
       note: "",
@@ -80,7 +89,22 @@ export function calculateStoreShipping(storeId, subtotal, region = "uk") {
       isFree: false,
       underMin: rule.isHardMinimum,
       isHardMinimum: rule.isHardMinimum,
-      remaining: threshold,
+      noFreeThreshold: Boolean(rule.noFreeThreshold),
+      remaining: threshold || 0,
+      progressPct: 0,
+      note: rule.note,
+    };
+  }
+
+  if (storeId === "HiYou") {
+    return {
+      threshold: null,
+      fee: 6.5,
+      isFree: false,
+      underMin: false,
+      isHardMinimum: false,
+      noFreeThreshold: true,
+      remaining: 0,
       progressPct: 0,
       note: rule.note,
     };
@@ -102,6 +126,7 @@ export function calculateStoreShipping(storeId, subtotal, region = "uk") {
       isFree: fee === 0,
       underMin: false,
       isHardMinimum: false,
+      noFreeThreshold: false,
       remaining,
       progressPct,
       note: rule.note,
@@ -116,6 +141,7 @@ export function calculateStoreShipping(storeId, subtotal, region = "uk") {
       isFree: fee === 0,
       underMin: false,
       isHardMinimum: false,
+      noFreeThreshold: false,
       remaining,
       progressPct,
       note: rule.note,
@@ -130,6 +156,7 @@ export function calculateStoreShipping(storeId, subtotal, region = "uk") {
       isFree: !underMin,
       underMin,
       isHardMinimum: true,
+      noFreeThreshold: false,
       remaining,
       progressPct,
       note: rule.note,
@@ -148,6 +175,7 @@ export function calculateStoreShipping(storeId, subtotal, region = "uk") {
       isFree: fee === 0,
       underMin: false,
       isHardMinimum: false,
+      noFreeThreshold: false,
       remaining,
       progressPct,
       note: rule.note,
@@ -160,6 +188,7 @@ export function calculateStoreShipping(storeId, subtotal, region = "uk") {
     isFree: true,
     underMin: false,
     isHardMinimum: false,
+    noFreeThreshold: false,
     remaining: 0,
     progressPct: 100,
     note: rule.note,
@@ -167,7 +196,7 @@ export function calculateStoreShipping(storeId, subtotal, region = "uk") {
 }
 
 /**
- * Evaluate a basket of [{ item, qty }] across all 4 stores (single-store vs split-order).
+ * Evaluate a basket of [{ item, qty }] across all stores (single-store vs split-order).
  */
 export function evaluateBasket(basketEntries, region = "uk") {
   const totalDistinct = basketEntries.length;

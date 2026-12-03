@@ -24,6 +24,7 @@ STORE_FILES = [
     ("Oriental Mart", "orientalmart_products.csv"),
     ("Waso", "waso_products.csv"),
     ("Starry Mart", "starrymart_products.csv"),
+    ("HiYou", "hiyou_products.csv"),
 ]
 
 # Compact Traditional -> Simplified Chinese character mapping for search & matching normalization
@@ -306,6 +307,19 @@ STEM_MAP = {
     "slices": "slice",
     "strips": "strip",
     "rings": "ring",
+    "figs": "fig",
+    "dates": "date",
+    "jujubes": "jujube",
+    "longans": "longan",
+    "scallops": "scallop",
+    "almonds": "almond",
+    "walnuts": "walnut",
+    "chestnuts": "chestnut",
+    "seeds": "seed",
+    "bulbs": "bulb",
+    "berries": "berry",
+    "peels": "peel",
+    "roots": "root",
 }
 
 ZH_TO_EN_BRANDS = [
@@ -347,6 +361,59 @@ ZH_TO_EN_BRANDS = [
     ("葱伴侣", ["cbl"]),
     ("春日井", ["kasugai"]),
     ("森永", ["morinaga"]),
+]
+
+# Always-injected ingredient nouns so Chinese-only soup/dried goods never cross-match different items (e.g. 無花果 vs 百合)
+ZH_TO_EN_INGREDIENTS = [
+    ("无花果", ["fig"]),
+    ("百合", ["lily"]),
+    ("桂圆", ["longan"]),
+    ("龙眼", ["longan"]),
+    ("红枣", ["jujube", "date"]),
+    ("南枣", ["jujube", "date"]),
+    ("蜜枣", ["date", "honey"]),
+    ("枸杞", ["goji"]),
+    ("杞子", ["goji"]),
+    ("莲子", ["lotus"]),
+    ("淮山", ["yam"]),
+    ("山药", ["yam"]),
+    ("南北杏", ["apricot", "almond"]),
+    ("北杏", ["apricot"]),
+    ("南杏", ["almond"]),
+    ("杏仁", ["almond"]),
+    ("雪耳", ["snow", "fungus"]),
+    ("银耳", ["snow", "fungus"]),
+    ("木耳", ["woodear", "fungus"]),
+    ("冬菇", ["shiitake", "mushroom"]),
+    ("花菇", ["shiitake", "mushroom"]),
+    ("香菇", ["shiitake", "mushroom"]),
+    ("茶树菇", ["mushroom"]),
+    ("虫草", ["cordyceps"]),
+    ("瑶柱", ["scallop"]),
+    ("干贝", ["scallop"]),
+    ("元贝", ["scallop"]),
+    ("玉竹", ["polygonatum"]),
+    ("沙参", ["ginseng"]),
+    ("党参", ["codonopsis"]),
+    ("花旗参", ["ginseng"]),
+    ("北芪", ["astragalus"]),
+    ("茯苓", ["poria"]),
+    ("茨实", ["gorgon"]),
+    ("薏米", ["barley"]),
+    ("陈皮", ["tangerine", "peel"]),
+    ("罗汉果", ["monkfruit"]),
+    ("腐竹", ["beancurd"]),
+    ("枝竹", ["beancurd"]),
+    ("海带", ["kelp"]),
+    ("昆布", ["kombu"]),
+    ("核桃", ["walnut"]),
+    ("栗子", ["chestnut"]),
+    ("白果", ["ginkgo"]),
+    ("菊花", ["chrysanthemum"]),
+    ("山楂", ["hawthorn"]),
+    ("八角", ["anise"]),
+    ("桂皮", ["cinnamon"]),
+    ("毛豆", ["edamame"]),
 ]
 
 ZH_TO_EN_FLAVORS = [
@@ -442,6 +509,14 @@ VARIANT_TOKENS = {
     "cup", "bowl", "bar", "stirfry", "fivespice", "blackgarlic", "tonkotsu",
     "kyushu", "hokkaido", "roast", "jjajang", "stew", "cream", "rose",
     "habanero", "corn", "shoyu", "tokyo", "toomba", "tumbao",
+    # Soup / dried goods & distinct ingredients (prevents e.g. Dried Fig matching Dried Lily)
+    "fig", "lily", "longan", "jujube", "date", "goji", "wolfberry", "lotus",
+    "yam", "almond", "apricot", "scallop", "shiitake", "fungus", "snow",
+    "woodear", "cordyceps", "ginseng", "astragalus", "codonopsis", "polygonatum",
+    "poria", "gorgon", "barley", "coix", "tangerine", "peel", "monkfruit",
+    "beancurd", "kelp", "kombu", "walnut", "chestnut", "ginkgo", "chrysanthemum",
+    "hawthorn", "cinnamon", "anise", "clove", "cumin", "cardamom", "edamame",
+    "abalone", "clam", "anchovy", "bonito", "bamboo", "radish", "mung", "adzuki",
 }
 
 
@@ -617,9 +692,9 @@ def classify_mvp_category(o):
         re.search(
             r"\b(hot\s*pot|hotpot|soup\s*base|malatang|shabu\s*shabu|sukiyaki\s*(?:soup|sauce|base)|suancai\s*fish)\b"
             r"|火锅|打边炉|汤底|麻辣烫|酸菜鱼|冒菜|底料",
-            combined,
+            nm,
         )
-        and not re.search(r"\b(noodle|ramen|rice\s*cake|tteokbokki|chip|crisp|snack)\b|即食面|杯面|碗面|薯片|年糕", nm)
+        and not re.search(r"\b(noodle|ramen|rice\s*cake|tteokbokki|chip|crisp|snack|edamame)\b|即食面|杯面|碗面|薯片|年糕|毛豆", nm)
     ):
         return "hotpot"
 
@@ -795,10 +870,15 @@ def extract_en_tokens(name_zh, name_en, url, store):
         slug_raw = re.sub(r"\b\d+(?:\.\d+)?\s*(?:kg|g|ml|l|ltr|litre|litres|oz|pcs|pk|packs?)\b", " ", slug_raw)
         cleaned.extend(_clean_words(slug_raw))
 
-    # Always inject canonical brands from Chinese title; only inject flavors when English name is short/absent
+    # Always inject canonical brands & distinct ingredients from Chinese title; only inject flavors when English name is short/absent
     if name_zh:
         zh_simp = to_simplified(name_zh).lower()
         for zh_phrase, en_toks in ZH_TO_EN_BRANDS:
+            if zh_phrase in zh_simp:
+                for tok in en_toks:
+                    if tok not in STOPWORDS:
+                        cleaned.append(tok)
+        for zh_phrase, en_toks in ZH_TO_EN_INGREDIENTS:
             if zh_phrase in zh_simp:
                 for tok in en_toks:
                     if tok not in STOPWORDS:
@@ -895,6 +975,9 @@ def load_wanahong():
 
 def load_generic_store(store_name, filename):
     path = os.path.join(DATA_DIR, filename)
+    if not os.path.exists(path):
+        print(f"[警告] 找不到 {path}，略過 {store_name}")
+        return []
     with open(path, encoding="utf-8-sig") as f:
         rows = list(csv.DictReader(f))
 
@@ -911,17 +994,31 @@ def load_generic_store(store_name, filename):
         if not raw_name:
             continue
 
-        # Split bilingual names where possible or keep full
+        # Split bilingual names cleanly (e.g. HiYou uses "English Title ~ 中文標題")
         has_cjk = bool(CJK_RE.search(raw_name))
-        name_zh = raw_name if has_cjk else ""
-        name_en = raw_name if not has_cjk else re.sub(r"[\u4e00-\u9fff\u3000-\u303f\uff00-\uffef]+", " ", raw_name).strip()
-        name_en = re.sub(r"\s+", " ", name_en).strip(" -/|()")
+        if has_cjk and " ~ " in raw_name:
+            left, right = raw_name.split(" ~ ", 1)
+            if CJK_RE.search(right) and not CJK_RE.search(left):
+                name_en = left.strip()
+                name_zh = right.strip()
+            elif CJK_RE.search(left) and not CJK_RE.search(right):
+                name_zh = left.strip()
+                name_en = right.strip()
+            else:
+                name_zh = raw_name
+                name_en = re.sub(r"[\u4e00-\u9fff\u3000-\u303f\uff00-\uffef]+", " ", raw_name).strip()
+            display_name = name_zh or raw_name
+        else:
+            name_zh = raw_name if has_cjk else ""
+            name_en = raw_name if not has_cjk else re.sub(r"[\u4e00-\u9fff\u3000-\u303f\uff00-\uffef]+", " ", raw_name).strip()
+            name_en = re.sub(r"\s+", " ", name_en).strip(" -/|()")
+            display_name = raw_name
 
         offers.append({
             "store": store_name,
             "id": (r.get("id") or "").strip(),
             "sku": (r.get("sku") or "").strip(),
-            "name": raw_name,
+            "name": display_name,
             "name_zh": name_zh,
             "name_en": name_en,
             "price": cur_p,

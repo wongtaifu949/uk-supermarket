@@ -528,16 +528,34 @@ body {
   border-radius: 6px;
 }
 
-.card-title-block {
+.card-main-col {
   flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.card-top-bar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.card-top-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-width: 0;
+  align-items: center;
 }
 
 .card-badges {
   display: flex;
   flex-wrap: wrap;
   gap: 5px;
-  margin-bottom: 5px;
+  margin-top: 2px;
 }
 
 .badge {
@@ -666,6 +684,11 @@ body {
 .store-sm {
   background: #f3e8ff;
   color: #7e22ce;
+}
+
+.store-hiyou {
+  background: #ccfbf1;
+  color: #0f766e;
 }
 
 .cheapest-tag {

@@ -20,6 +20,7 @@ const STORE_META = {
   "Oriental Mart": { label: "Oriental Mart", badgeClass: "store-om" },
   Waso: { label: "Waso", badgeClass: "store-waso" },
   "Starry Mart": { label: "Starry Mart", badgeClass: "store-sm" },
+  HiYou: { label: "HiYou", badgeClass: "store-hiyou" },
 };
 
 const CAT_META = {
@@ -114,30 +115,64 @@ export default function ProductCard({
           </div>
         )}
 
-        <div className="card-title-block">
-          <div className="card-badges">
-            {catInfo.label && (
-              <span className="badge badge-cat">{catInfo.label}</span>
-            )}
-            {pk > 1 && (
-              <span className="badge badge-pack">
-                {pk > 10 ? `${pk}入原箱` : `${pk}入多包裝`}
-              </span>
-            )}
-            {isMulti && (
-              <span className="badge badge-matched">
-                <Scale size={12} /> 跨店比價 · {offers.length} 間店
-              </span>
-            )}
-            {crossStoreDiff && (
-              <span className="badge badge-save">差價高達 £{crossStoreDiff}</span>
-            )}
-            {item.size && <span className="badge badge-size">{item.size}</span>}
-            {offers.some((o) => o.clr) && (
-              <span className="badge badge-clearance">
-                <AlertTriangle size={12} /> 臨期/過期清貨
-              </span>
-            )}
+        <div className="card-main-col">
+          <div className="card-top-bar">
+            <div className="card-top-tags">
+              {catInfo.label && (
+                <span className="badge badge-cat">{catInfo.label}</span>
+              )}
+              {pk > 1 && (
+                <span className="badge badge-pack">
+                  {pk > 10 ? `${pk}入原箱` : `${pk}入多包裝`}
+                </span>
+              )}
+              {item.size && <span className="badge badge-size">{item.size}</span>}
+            </div>
+
+            <div className="card-action-row">
+              <button
+                type="button"
+                className={`card-share-btn ${copied ? "copied" : ""}`}
+                onClick={handleShareItem}
+                title="複製此商品直達分享連結"
+                aria-label="分享此商品"
+              >
+                {copied ? <Check size={13} /> : <Share2 size={13} />}
+              </button>
+              {basketQty === 0 ? (
+                <button
+                  type="button"
+                  className="add-basket-btn"
+                  onClick={() => onAddToBasket?.(item.id)}
+                  title="加入格價清單以計算連運費總計"
+                >
+                  <Plus size={13} />
+                  <span>加入清單</span>
+                </button>
+              ) : (
+                <div className="inline-stepper" title="已加入格價清單">
+                  <button
+                    type="button"
+                    className="step-btn"
+                    onClick={() => onUpdateBasketQty?.(item.id, basketQty - 1)}
+                    aria-label="減少數量"
+                  >
+                    <Minus size={12} />
+                  </button>
+                  <span className="step-qty">
+                    <ShoppingCart size={11} /> {basketQty}
+                  </span>
+                  <button
+                    type="button"
+                    className="step-btn"
+                    onClick={() => onUpdateBasketQty?.(item.id, basketQty + 1)}
+                    aria-label="增加數量"
+                  >
+                    <Plus size={12} />
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
 
           <h3 className="product-title" title={item.name}>
@@ -148,53 +183,24 @@ export default function ProductCard({
               {item.name_en}
             </p>
           )}
-        </div>
 
-        <div className="card-basket-action">
-          <div className="card-action-row">
-            <button
-              type="button"
-              className={`card-share-btn ${copied ? "copied" : ""}`}
-              onClick={handleShareItem}
-              title="複製此商品直達分享連結"
-              aria-label="分享此商品"
-            >
-              {copied ? <Check size={13} /> : <Share2 size={13} />}
-            </button>
-            {basketQty === 0 ? (
-              <button
-                type="button"
-                className="add-basket-btn"
-                onClick={() => onAddToBasket?.(item.id)}
-                title="加入格價清單以計算連運費總計"
-              >
-                <Plus size={13} />
-                <span>加入清單</span>
-              </button>
-            ) : (
-              <div className="inline-stepper" title="已加入格價清單">
-                <button
-                  type="button"
-                  className="step-btn"
-                  onClick={() => onUpdateBasketQty?.(item.id, basketQty - 1)}
-                  aria-label="減少數量"
-                >
-                  <Minus size={12} />
-                </button>
-                <span className="step-qty">
-                  <ShoppingCart size={11} /> {basketQty}
+          {(isMulti || crossStoreDiff || offers.some((o) => o.clr)) && (
+            <div className="card-badges">
+              {isMulti && (
+                <span className="badge badge-matched">
+                  <Scale size={12} /> 跨店比價 · {offers.length} 間店
                 </span>
-                <button
-                  type="button"
-                  className="step-btn"
-                  onClick={() => onUpdateBasketQty?.(item.id, basketQty + 1)}
-                  aria-label="增加數量"
-                >
-                  <Plus size={12} />
-                </button>
-              </div>
-            )}
-          </div>
+              )}
+              {crossStoreDiff && (
+                <span className="badge badge-save">差價高達 £{crossStoreDiff}</span>
+              )}
+              {offers.some((o) => o.clr) && (
+                <span className="badge badge-clearance">
+                  <AlertTriangle size={12} /> 臨期/過期清貨
+                </span>
+              )}
+            </div>
+          )}
         </div>
       </div>
 
