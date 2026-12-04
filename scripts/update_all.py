@@ -56,6 +56,7 @@ def main():
         help="要更新的商店（逗號分隔：wanahong,orientalmart,waso,starrymart,hiyou）",
     )
     parser.add_argument("--skip-scrape", action="store_true", help="跳過爬蟲，直接由現有 CSV 重建 JSON")
+    parser.add_argument("--skip-ai", action="store_true", help="跳過 AI 商品整理步驟")
     parser.add_argument(
         "--scope",
         default="mvp",
@@ -114,6 +115,15 @@ def main():
                 raise RuntimeError("部分商店抓取失敗: " + "; ".join(failures))
             if failures and len(failures) == len(jobs):
                 raise RuntimeError("全部商店抓取均失敗，終止重建。")
+
+    if not args.skip_ai:
+        try:
+            run_step(
+                [sys.executable, "scripts/ai_enrich.py", "--scope", args.scope],
+                f"AI 整理新商品名稱與分類 ({args.scope})",
+            )
+        except Exception as exc:
+            print(f"[警告] AI 整理步驟異常（不影響重建）：{exc}", file=sys.stderr)
 
     run_step(
         [sys.executable, "scripts/build_data.py", "--scope", args.scope],

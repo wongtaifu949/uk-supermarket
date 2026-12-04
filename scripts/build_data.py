@@ -17,7 +17,18 @@ from collections import Counter, defaultdict
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA_DIR = os.path.join(ROOT_DIR, "data")
 HISTORY_PATH = os.path.join(DATA_DIR, "price_history.json")
+AI_CACHE_PATH = os.path.join(DATA_DIR, "ai_cache.json")
 OUT_PATH = os.path.join(ROOT_DIR, "web", "public", "data", "catalog.json")
+
+MVP_CAT_SET = {
+    "packet_noodles",
+    "cup_noodles",
+    "chips_snacks",
+    "drinks",
+    "hotpot",
+    "soup_dried",
+    "sauces",
+}
 
 STORE_FILES = [
     ("Wah Nam Hong", "wanahong_products.csv"),
@@ -1036,9 +1047,26 @@ def load_generic_store(store_name, filename):
     return offers
 
 
-def enrich_offers(offers):
+def load_ai_cache():
+    if not os.path.exists(AI_CACHE_PATH):
+        return {}
+    try:
+        with open(AI_CACHE_PATH, encoding="utf-8") as f:
+            data = json.load(f)
+            return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def make_ai_key(store, raw_name):
+    raw = f"{(store or '').strip()}::{(raw_name or '').strip().lower()}"
+    return hashlib.sha1(raw.encode("utf-8")).hexdigest()[:12]
+
+
+def enrich_offers(offers, ai_cache=None):
     for idx, o in enumerate(offers):
         o["_idx"] = idx
+        o["_ai"] = ai_cache.get(make_ai_key(o["store"], o["name"])) if ai_cache else None
         sale = o["price"] < o["regular_price"]
         o["sale"] = sale
         o["savings"] = round(o["regular_price"] - o["price"], 2) if sale else 0.0
@@ -1247,11 +1275,16 @@ def build_catalog_entries(clusters):
         if is_matched:
             matched_count += 1
 
-        # Pick display Chinese name (prefer WNH or OM ZH name) and English subtitle
+        # Pick display Chinese name (prefer AI-cleaned HK name, then WNH/OM ZH name) and English subtitle
+        ai_zh_candidates = [o["_ai"]["zh"] for o in grp_sorted if o.get("_ai") and o["_ai"].get("zh")]
         zh_candidates = [o["name_zh"] for o in grp_sorted if o["name_zh"]]
         en_candidates = [o["name_en"] for o in grp_sorted if o["name_en"]]
 
-        primary_name = zh_candidates[0] if zh_candidates else grp_sorted[0]["name"]
+        primary_name = (
+            ai_zh_candidates[0]
+            if ai_zh_candidates
+            else (zh_candidates[0] if zh_candidates else grp_sorted[0]["name"])
+        )
         secondary_en = en_candidates[0] if en_candidates else ""
         if secondary_en and secondary_en.lower() == primary_name.lower():
             secondary_en = ""
@@ -1280,6 +1313,8 @@ def build_catalog_entries(clusters):
         search_parts = [primary_name, secondary_en]
         for o in grp_sorted:
             search_parts.append(o["name"])
+            if o.get("_ai") and o["_ai"].get("zh"):
+                search_parts.append(o["_ai"]["zh"])
             if o["name_zh"]:
                 search_parts.append(o["name_zh"])
             if o["name_en"]:
@@ -1441,6 +1476,10 @@ def main():
     )
     args = parser.parse_args()
 
+    ai_cache = load_ai_cache()
+    if ai_cache:
+        print(f"[AI] 已載入 {len(ai_cache)} 筆 AI 商品整理緩存 ({AI_CACHE_PATH})")
+
     all_offers = []
     store_stats = {}
 
@@ -1449,18 +1488,28 @@ def main():
             offers = load_wanahong()
         else:
             offers = load_generic_store(store_name, fn)
-        enrich_offers(offers)
+        enrich_offers(offers, ai_cache=ai_cache)
 
         if args.scope == "mvp":
             filtered = []
             for o in offers:
-                m_cat = classify_mvp_category(o)
-                if m_cat:
-                    o["cats"] = [m_cat]
+                ai_info = o.get("_ai") or {}
+                ai_cat = ai_info.get("cat") or ""
+                if ai_cat in MVP_CAT_SET:
+                    o["cats"] = [ai_cat]
                     filtered.append(o)
-                elif o["clearance"] and o["in_stock"]:
-                    o["cats"] = ["clearance_other"]
-                    filtered.append(o)
+                elif ai_cat == "other":
+                    if o["clearance"] and o["in_stock"]:
+                        o["cats"] = ["clearance_other"]
+                        filtered.append(o)
+                else:
+                    m_cat = classify_mvp_category(o)
+                    if m_cat:
+                        o["cats"] = [m_cat]
+                        filtered.append(o)
+                    elif o["clearance"] and o["in_stock"]:
+                        o["cats"] = ["clearance_other"]
+                        filtered.append(o)
             offers = filtered
 
         all_offers.extend(offers)

@@ -17,6 +17,8 @@ import {
   Share2,
   Check,
   Tag,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
 import ProductCard from "./components/ProductCard.jsx";
 import BasketDrawer from "./components/BasketDrawer.jsx";
@@ -172,6 +174,7 @@ export default function App() {
     }
   });
   const [basketOpen, setBasketOpen] = useState(false);
+  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
 
   useEffect(() => {
     try {
@@ -718,39 +721,55 @@ export default function App() {
             </div>
           </div>
 
-          <div className="filter-group">
-            <span className="filter-label">
-              <Package size={14} /> 包裝形態：
+          <button
+            type="button"
+            className={`mobile-adv-toggle ${showAdvancedFilters ? "is-open" : ""}`}
+            onClick={() => setShowAdvancedFilters((v) => !v)}
+          >
+            <span>
+              <SlidersHorizontal size={13} /> 進階篩選（包裝・品牌）
+              {(selectedPack !== "all" || selectedBrand !== "all") && (
+                <span className="adv-active-dot">已套用</span>
+              )}
             </span>
-            <div className="pill-list">
-              {PACK_TYPES.map((pt) => (
-                <button
-                  key={pt.id}
-                  type="button"
-                  className={`filter-pill ${selectedPack === pt.id ? "active" : ""}`}
-                  onClick={() => setSelectedPack(pt.id)}
-                >
-                  {pt.label}
-                </button>
-              ))}
-            </div>
-          </div>
+            {showAdvancedFilters ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+          </button>
 
-          <div className="filter-group">
-            <span className="filter-label">
-              <Award size={14} /> 熱門品牌：
-            </span>
-            <div className="pill-list">
-              {BRANDS.map((b) => (
-                <button
-                  key={b.id}
-                  type="button"
-                  className={`filter-pill ${selectedBrand === b.id ? "active" : ""}`}
-                  onClick={() => setSelectedBrand(b.id)}
-                >
-                  {b.label}
-                </button>
-              ))}
+          <div className={`advanced-filters ${showAdvancedFilters ? "is-open" : ""}`}>
+            <div className="filter-group">
+              <span className="filter-label">
+                <Package size={14} /> 包裝形態：
+              </span>
+              <div className="pill-list">
+                {PACK_TYPES.map((pt) => (
+                  <button
+                    key={pt.id}
+                    type="button"
+                    className={`filter-pill ${selectedPack === pt.id ? "active" : ""}`}
+                    onClick={() => setSelectedPack(pt.id)}
+                  >
+                    {pt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="filter-group">
+              <span className="filter-label">
+                <Award size={14} /> 熱門品牌：
+              </span>
+              <div className="pill-list">
+                {BRANDS.map((b) => (
+                  <button
+                    key={b.id}
+                    type="button"
+                    className={`filter-pill ${selectedBrand === b.id ? "active" : ""}`}
+                    onClick={() => setSelectedBrand(b.id)}
+                  >
+                    {b.label}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 

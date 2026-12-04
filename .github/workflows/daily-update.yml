@@ -31,6 +31,8 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: Run fast MVP scrapers and rebuild catalog + 30-day history
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: python3 scripts/update_all.py --scope mvp --continue-on-error
 
       - name: Commit updated data and history
