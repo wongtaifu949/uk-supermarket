@@ -186,6 +186,8 @@ body {
 /* Search Panel */
 .search-panel {
   margin-bottom: 14px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .search-input-wrap {
@@ -240,6 +242,8 @@ body {
   gap: 8px;
   flex-wrap: wrap;
   margin-top: 10px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .quick-label {
@@ -278,6 +282,9 @@ body {
   flex-direction: column;
   gap: 12px;
   margin-bottom: 16px;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
 }
 
 .filter-group {
@@ -285,6 +292,8 @@ body {
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .filter-label {
@@ -301,6 +310,8 @@ body {
   display: flex;
   gap: 7px;
   flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .filter-pill {
@@ -341,12 +352,16 @@ body {
   flex-wrap: wrap;
   padding-top: 8px;
   border-top: 1px dashed var(--border);
+  min-width: 0;
+  max-width: 100%;
 }
 
 .toggle-list {
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .toggle-chip {
@@ -601,6 +616,53 @@ body {
 .badge-pack {
   background: #eef2ff;
   color: #4338ca;
+}
+
+.badge-origin,
+.mini-origin-tag {
+  font-weight: 700;
+}
+
+.mini-origin-tag {
+  font-size: 0.67rem;
+  padding: 1px 6px;
+  border-radius: 5px;
+  white-space: nowrap;
+}
+
+.origin-hk {
+  background: #ffe4e6;
+  color: #be123c;
+}
+
+.origin-jp {
+  background: #e0e7ff;
+  color: #3730a3;
+}
+
+.origin-eu {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.origin-tw {
+  background: #ccfbf1;
+  color: #0f766e;
+}
+
+.origin-kr {
+  background: #ede9fe;
+  color: #6d28d9;
+}
+
+.origin-id {
+  background: #fef3c7;
+  color: #b45309;
+}
+
+.origin-cn {
+  background: #f1f5f9;
+  color: #334155;
 }
 
 .badge-clearance {
@@ -1828,6 +1890,8 @@ body {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 @media (max-width: 640px) {
@@ -1903,11 +1967,14 @@ body {
   }
 
   .quick-searches {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
     flex-wrap: nowrap;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
-    padding-bottom: 2px;
+    padding: 2px 0;
   }
 
   .quick-label,
@@ -1917,15 +1984,21 @@ body {
   }
 
   .filters-panel {
-    padding: 10px 12px;
-    gap: 8px;
+    width: 100%;
+    max-width: 100%;
+    padding: 12px;
+    gap: 10px;
     margin-bottom: 12px;
+    overflow: hidden;
   }
 
   .filter-group {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
     flex-direction: column;
     align-items: stretch;
-    gap: 5px;
+    gap: 6px;
   }
 
   .filter-label {
@@ -1934,27 +2007,41 @@ body {
   }
 
   .pill-list {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .pill-list.pill-list-scroll {
     flex-wrap: nowrap;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
-    padding-bottom: 2px;
+    padding: 1px 0 3px;
   }
 
   .filter-pill {
     flex-shrink: 0;
     white-space: nowrap;
-    padding: 5px 10px;
-    font-size: 0.78rem;
+    padding: 5px 9px;
+    font-size: 0.76rem;
+    gap: 4px;
   }
 
   .mobile-adv-toggle {
     display: inline-flex;
+    width: 100%;
+    max-width: 100%;
   }
 
   .advanced-filters {
     display: none;
-    gap: 8px;
+    gap: 10px;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
   }
 
   .advanced-filters.is-open {
@@ -1962,34 +2049,50 @@ body {
   }
 
   .toggles-sort-row {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
     flex-direction: column;
     align-items: stretch;
-    gap: 8px;
+    gap: 9px;
   }
 
   .toggle-list {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
-    padding-bottom: 2px;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    flex-wrap: wrap;
+    gap: 6px;
   }
 
   .toggle-chip {
-    flex-shrink: 0;
     white-space: nowrap;
-    font-size: 0.76rem;
-    padding: 5px 10px;
+    font-size: 0.75rem;
+    padding: 5px 9px;
   }
 
   .sort-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
     width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .sort-label {
+    white-space: nowrap;
+    flex-shrink: 0;
+    font-size: 0.8rem;
   }
 
   .sort-select {
     flex: 1;
+    width: 100%;
     min-width: 0;
     max-width: 100%;
+    height: 36px;
+    padding: 6px 10px;
     font-size: 0.82rem;
   }
 

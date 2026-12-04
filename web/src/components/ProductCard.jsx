@@ -34,6 +34,16 @@ const CAT_META = {
   clearance_other: { label: "清貨特價", unit: "件" },
 };
 
+const ORIGIN_META = {
+  hk: { label: "🇭🇰 香港製", cls: "origin-hk" },
+  jp: { label: "🇯🇵 日本製", cls: "origin-jp" },
+  eu: { label: "🇪🇺 歐盟版", cls: "origin-eu" },
+  tw: { label: "🇹🇼 台灣製", cls: "origin-tw" },
+  kr: { label: "🇰🇷 韓國製", cls: "origin-kr" },
+  id: { label: "🇮🇩 印尼原裝", cls: "origin-id" },
+  cn: { label: "🇨🇳 中國製", cls: "origin-cn" },
+};
+
 export default function ProductCard({
   item,
   visibleOffers,
@@ -121,12 +131,19 @@ export default function ProductCard({
               {catInfo.label && (
                 <span className="badge badge-cat">{catInfo.label}</span>
               )}
+              {item.orig && ORIGIN_META[item.orig] && (
+                <span className={`badge badge-origin ${ORIGIN_META[item.orig].cls}`}>
+                  {ORIGIN_META[item.orig].label}
+                </span>
+              )}
               {pk > 1 && (
                 <span className="badge badge-pack">
                   {pk > 10 ? `${pk}入原箱` : `${pk}入多包裝`}
                 </span>
               )}
-              {item.size && <span className="badge badge-size">{item.size}</span>}
+              {item.size && !(pk > 1 && item.size === `${pk}入/裝`) && (
+                <span className="badge badge-size">{item.size}</span>
+              )}
             </div>
 
             <div className="card-action-row">
@@ -228,6 +245,11 @@ export default function ProductCard({
                   <span className={`store-pill ${meta.badgeClass}`}>
                     {meta.label}
                   </span>
+                  {offer.orig && ORIGIN_META[offer.orig] && (
+                    <span className={`mini-origin-tag ${ORIGIN_META[offer.orig].cls}`}>
+                      {ORIGIN_META[offer.orig].label}
+                    </span>
+                  )}
                   {isCheapest && <span className="cheapest-tag">最平</span>}
                   {offer.low30 && (
                     <span className="low30-tag" title="過去 30 日追蹤最低價">

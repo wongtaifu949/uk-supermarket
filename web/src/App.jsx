@@ -698,7 +698,7 @@ export default function App() {
             <span className="filter-label">
               <SlidersHorizontal size={14} /> 精選分類：
             </span>
-            <div className="pill-list">
+            <div className="pill-list pill-list-scroll">
               {CATEGORIES.map((c) => {
                 const count =
                   c.id === "all"
@@ -758,7 +758,7 @@ export default function App() {
               <span className="filter-label">
                 <Award size={14} /> 熱門品牌：
               </span>
-              <div className="pill-list">
+              <div className="pill-list pill-list-scroll">
                 {BRANDS.map((b) => (
                   <button
                     key={b.id}

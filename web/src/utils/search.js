@@ -95,6 +95,9 @@ const SYNONYMS = [
   [["鸡粉", "雞粉", "chicken powder", "chicken bouillon"], ["chicken powder", "chicken bouillon", "鸡粉"]],
   [["酸菜鱼", "酸菜魚", "suancai", "pickled fish"], ["suancai", "pickled fish", "酸菜鱼"]],
   [["汤底", "湯底", "底料", "soup base"], ["soup base", "hot pot", "hotpot", "汤底", "底料"]],
+  [["香港制", "香港製", "港版", "港制", "港製"], ["香港制", "港版", "hong kong"]],
+  [["日本制", "日本製", "日版", "日本版"], ["日本制", "日版", "japan"]],
+  [["欧盟版", "歐盟版", "欧洲版", "歐洲版"], ["欧盟版", "eu version"]],
 ];
 
 function expandTokenAlternatives(token) {

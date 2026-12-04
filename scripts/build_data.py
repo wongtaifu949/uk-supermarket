@@ -426,6 +426,7 @@ ZH_TO_EN_INGREDIENTS = [
     ("八角", ["anise"]),
     ("桂皮", ["cinnamon"]),
     ("毛豆", ["edamame"]),
+    ("清真", ["halal"]),
 ]
 
 ZH_TO_EN_FLAVORS = [
@@ -532,8 +533,88 @@ VARIANT_TOKENS = {
     # Snack / crisp / seasoning flavors so distinct flavors never cross-match
     "original", "okonomiyaki", "consomme", "pizza", "butter", "salt", "scallion",
     "onion", "lime", "mayo", "mayonnaise", "takoyaki", "barbecue", "nori",
-    "truffle", "saltedegg", "lobster", "squid", "cuttlefish",
+    "truffle", "saltedegg", "lobster", "squid", "cuttlefish", "halal",
 }
+
+ORIGIN_PATTERNS = [
+    ("hk", re.compile(
+        r"香港版|香港製|香港制|香港製造|香港制造|港版|港製|港制"
+        r"|\bhk\s*(?:ver|version|edition|made)\b"
+        r"|\bmade\s*in\s*(?:hk|hong\s*kong)\b"
+        r"|\bhong\s*kong\s*(?:ver|version|edition)\b"
+        r"|\(香港\)|（香港）",
+        re.I,
+    )),
+    ("jp", re.compile(
+        r"日本版|日本製|日本制|日本製造|日本制造|日版|日本進口|日本进口|日本原裝|日本原装"
+        r"|\b(?:jp|jpn)\s*(?:ver|version|edition|made)\b"
+        r"|\bmade\s*in\s*japan\b"
+        r"|\bjapan(?:ese)?\s*(?:ver|version|edition|import)\b"
+        r"|\(日本\)|（日本）",
+        re.I,
+    )),
+    ("eu", re.compile(
+        r"歐盟版|欧盟版|歐洲版|欧洲版|德國版|德国版|匈牙利"
+        r"|\beu\s*(?:ver|version|edition)\b"
+        r"|\beurope(?:an)?\s*(?:ver|version|edition)\b"
+        r"|\bmade\s*in\s*(?:eu|hungary|germany)\b",
+        re.I,
+    )),
+    ("tw", re.compile(
+        r"台灣版|台湾版|台灣製|台湾制|台灣製造|台湾制造|台版|台灣原裝|台湾原装"
+        r"|\bmade\s*in\s*taiwan\b"
+        r"|\btaiwan\s*(?:ver|version|edition)\b",
+        re.I,
+    )),
+    ("kr", re.compile(
+        r"韓國版|韩国版|韓國製|韩国制|韓國製造|韩国制造|韓版|韓國原裝|韩国原装"
+        r"|\bmade\s*in\s*korea\b"
+        r"|\bkorea(?:n)?\s*(?:ver|version|edition)\b",
+        re.I,
+    )),
+    ("id", re.compile(
+        r"印尼原裝|印尼原装|印尼版|印尼製|印尼制"
+        r"|\bmade\s*in\s*indonesia\b"
+        r"|\bindonesia\s*(?:ver|version|edition)\b",
+        re.I,
+    )),
+    ("cn", re.compile(
+        r"內地版|内地版|大陸版|大陆版|中國版|中国版|中國製|中国制|中國製造|中国制造"
+        r"|\bmade\s*in\s*china\b"
+        r"|\bchina\s*(?:ver|version|edition)\b",
+        re.I,
+    )),
+]
+
+ORIGIN_SEARCH_TERMS = {
+    "hk": "香港製 港版 made in hong kong",
+    "jp": "日本製 日版 made in japan",
+    "eu": "歐盟版 eu version",
+    "tw": "台灣製 台版 made in taiwan",
+    "kr": "韓國製 韓版 made in korea",
+    "id": "印尼原裝 印尼版 made in indonesia",
+    "cn": "中國製 內地版 made in china",
+}
+
+
+def detect_origin(text):
+    if not text:
+        return ""
+    for code, pat in ORIGIN_PATTERNS:
+        if pat.search(text):
+            return code
+    return ""
+
+
+def origins_compatible(oa, ob):
+    """Prevent matching conflicting origins or mixing HK/JP editions with unlabelled UK/EU stock."""
+    if oa == ob:
+        return True
+    if oa and ob:
+        return False
+    if oa in ("hk", "jp") or ob in ("hk", "jp"):
+        return False
+    return True
 
 
 def to_simplified(text):
@@ -599,7 +680,9 @@ def extract_size_and_pack(name_zh, name_en, cats_text):
             is_bundle = True
 
     pack_count = 1
-    # e.g., "80g x 5" (but not "1.5g x 20 T/B") or "5 x 140g" or "Box of 12" or "5包裝"
+    zh_num_map = {"二": 2, "兩": 2, "两": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9, "十": 10}
+    zh_num_matched = False
+    # e.g., "80g x 5" (but not "1.5g x 20 T/B") or "5 x 140g" or "Box of 12" or "5包裝" or "五連包"
     m_mult_after = re.search(r"(?:g|kg|ml|l)\s*[x×*]\s*(\d+)\b(?!\s*(?:t\s*/\s*b|tea\s*bags?|tb)\b)", low)
     m_mult_before = re.search(r"\b(\d+)\s*[x×*]\s*\d+(?:\.\d+)?\s*(?:g|kg|ml|l)\b", low)
     m_box_of = re.search(r"\b(?:box|case|pack|carton)\s*of\s*(\d+)\b", low)
@@ -608,6 +691,10 @@ def extract_size_and_pack(name_zh, name_en, cats_text):
         combined,
     )
     m_en_pack = re.search(r"\b(\d+)\s*(?:packs?|pk|bags?|cans?|bottles?|multipack)\b", low)
+    m_zh_num_pack = re.search(
+        r"([二兩两三四五六七八九十])\s*(?:連包|连包|包裝|包装|連裝|连装|入裝|入装|袋裝|袋装|杯裝|杯装|罐裝|罐装|支裝|支装|枝裝|枝装)",
+        combined,
+    )
 
     for m in (m_mult_after, m_mult_before, m_box_of, m_zh_pack, m_en_pack):
         if m:
@@ -615,6 +702,10 @@ def extract_size_and_pack(name_zh, name_en, cats_text):
             if 2 <= cnt <= 100:
                 pack_count = cnt
                 break
+    if pack_count == 1 and m_zh_num_pack:
+        pack_count = zh_num_map.get(m_zh_num_pack.group(1), 1)
+        if pack_count > 1:
+            zh_num_matched = True
     if pack_count == 1 and re.search(r"\bmultipack\b|多包裝", low):
         pack_count = 5  # conservative signal for multipack when count omitted
 
@@ -645,7 +736,7 @@ def extract_size_and_pack(name_zh, name_en, cats_text):
 
         num_str = str(int(raw_num)) if raw_num.is_integer() else f"{raw_num:g}"
         size_label = f"{num_str}{disp_u}"
-        if pack_count > 1:
+        if pack_count > 1 and not (zh_num_matched and size_val >= 250):
             size_label = f"{size_label} × {pack_count}"
     elif pack_count > 1:
         size_label = f"{pack_count}入/裝"
@@ -1076,6 +1167,7 @@ def enrich_offers(offers, ai_cache=None):
         o["clearance"] = detect_clearance(full_text)
         o["is_expired"] = bool(EXPIRED_RE.search(full_text))
         o["bbe"] = extract_bbe_label(f"{o['name_zh']} {o['name_en']}", o["is_expired"]) if o["clearance"] else ""
+        o["origin"] = detect_origin(f"{o['name']} {o['name_zh']} {o['name_en']}")
 
         sz = extract_size_and_pack(o["name_zh"], o["name_en"], o["raw_cats"])
         o.update(sz)
@@ -1141,10 +1233,12 @@ def match_products(offers):
         if a["pack_count"] != b["pack_count"]:
             continue
 
-        # Brand & Variant / flavor conflict check
+        # Brand, Variant / flavor, and Origin conflict check
         if a["_brands"] != b["_brands"]:
             continue
         if a["_variants"] != b["_variants"]:
+            continue
+        if not origins_compatible(a.get("origin", ""), b.get("origin", "")):
             continue
 
         # Price ratio check
@@ -1228,6 +1322,7 @@ def match_products(offers):
                     ma["pack_count"] != mb["pack_count"]
                     or ma["_brands"] != mb["_brands"]
                     or ma["_variants"] != mb["_variants"]
+                    or not origins_compatible(ma.get("origin", ""), mb.get("origin", ""))
                 ):
                     compatible = False
                     break
@@ -1321,6 +1416,8 @@ def build_catalog_entries(clusters):
                 search_parts.append(o["name_en"])
             if o["sku"]:
                 search_parts.append(o["sku"])
+            if o.get("origin") and o["origin"] in ORIGIN_SEARCH_TERMS:
+                search_parts.append(ORIGIN_SEARCH_TERMS[o["origin"]])
             if o["store"] == "Oriental Mart" and o["url"]:
                 search_parts.append(slug_to_text(o["url"]))
         raw_search = " ".join(dict.fromkeys(p for p in search_parts if p))
@@ -1349,6 +1446,8 @@ def build_catalog_entries(clusters):
             }
             if o.get("bbe"):
                 offer_obj["bbe"] = o["bbe"]
+            if o.get("origin"):
+                offer_obj["orig"] = o["origin"]
             if o.get("is_expired"):
                 offer_obj["exp"] = True
             if o.get("low30"):
@@ -1367,6 +1466,10 @@ def build_catalog_entries(clusters):
 
         brand_tag = extract_mvp_brand(f"{primary_name} {secondary_en} {search_tokens}")
 
+        offer_origins = [o.get("origin", "") for o in grp_sorted if o.get("origin")]
+        unique_origins = set(offer_origins)
+        card_origin = offer_origins[0] if len(unique_origins) == 1 and len(offer_origins) == len(grp_sorted) else ""
+
         base_id = min(co["ok"] for co in compact_offers) if compact_offers else f"item{cid + 1}"
         entry_id = base_id
         suffix = 2
@@ -1375,7 +1478,7 @@ def build_catalog_entries(clusters):
             suffix += 1
         used_ids.add(entry_id)
 
-        entries.append({
+        entry_obj = {
             "id": entry_id,
             "name": primary_name,
             "name_en": secondary_en,
@@ -1389,7 +1492,10 @@ def build_catalog_entries(clusters):
             "clr": all_clearance,
             "q": search_tokens,
             "offers": compact_offers,
-        })
+        }
+        if card_origin:
+            entry_obj["orig"] = card_origin
+        entries.append(entry_obj)
 
     # Sort entries: matched multi-store items first (by store count desc), then in-stock, then id
     entries.sort(key=lambda e: (
