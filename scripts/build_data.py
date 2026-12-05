@@ -18,6 +18,7 @@ ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA_DIR = os.path.join(ROOT_DIR, "data")
 HISTORY_PATH = os.path.join(DATA_DIR, "price_history.json")
 AI_CACHE_PATH = os.path.join(DATA_DIR, "ai_cache.json")
+VISION_ORIGIN_CACHE_PATH = os.path.join(DATA_DIR, "vision_origin_cache.json")
 OUT_PATH = os.path.join(ROOT_DIR, "web", "public", "data", "catalog.json")
 
 MVP_CAT_SET = {
@@ -1161,7 +1162,22 @@ def make_ai_key(store, raw_name):
     return hashlib.sha1(raw.encode("utf-8")).hexdigest()[:12]
 
 
-def enrich_offers(offers, ai_cache=None):
+def load_vision_origin_cache():
+    if not os.path.exists(VISION_ORIGIN_CACHE_PATH):
+        return {}
+    try:
+        with open(VISION_ORIGIN_CACHE_PATH, encoding="utf-8") as f:
+            data = json.load(f)
+            return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def make_img_key(image_url):
+    return hashlib.sha1((image_url or "").strip().encode("utf-8")).hexdigest()[:12]
+
+
+def enrich_offers(offers, ai_cache=None, vision_origin_cache=None):
     for idx, o in enumerate(offers):
         o["_idx"] = idx
         o["_ai"] = ai_cache.get(make_ai_key(o["store"], o["name"])) if ai_cache else None
@@ -1174,7 +1190,22 @@ def enrich_offers(offers, ai_cache=None):
         o["clearance"] = detect_clearance(full_text)
         o["is_expired"] = bool(EXPIRED_RE.search(full_text))
         o["bbe"] = extract_bbe_label(f"{o['name_zh']} {o['name_en']}", o["is_expired"]) if o["clearance"] else ""
-        o["origin"] = detect_origin(f"{o['name']} {o['name_zh']} {o['name_en']}")
+        text_orig = detect_origin(f"{o['name']} {o['name_zh']} {o['name_en']}")
+        if text_orig:
+            o["origin"] = text_orig
+            o["origin_src"] = "text"
+        elif vision_origin_cache and o.get("image"):
+            v_entry = vision_origin_cache.get(make_img_key(o["image"])) or {}
+            v_orig = (v_entry.get("orig") or "").strip().lower()
+            if v_orig in ("hk", "jp", "eu"):
+                o["origin"] = v_orig
+                o["origin_src"] = "img"
+            else:
+                o["origin"] = ""
+                o["origin_src"] = ""
+        else:
+            o["origin"] = ""
+            o["origin_src"] = ""
 
         sz = extract_size_and_pack(o["name_zh"], o["name_en"], o["raw_cats"])
         o.update(sz)
@@ -1455,6 +1486,8 @@ def build_catalog_entries(clusters):
                 offer_obj["bbe"] = o["bbe"]
             if o.get("origin"):
                 offer_obj["orig"] = o["origin"]
+                if o.get("origin_src") == "img":
+                    offer_obj["orig_img"] = True
             if o.get("is_expired"):
                 offer_obj["exp"] = True
             if o.get("low30"):
@@ -1476,6 +1509,10 @@ def build_catalog_entries(clusters):
         offer_origins = [o.get("origin", "") for o in grp_sorted if o.get("origin")]
         unique_origins = set(offer_origins)
         card_origin = offer_origins[0] if len(unique_origins) == 1 and len(offer_origins) == len(grp_sorted) else ""
+        card_orig_img = bool(
+            card_origin
+            and all(o.get("origin_src") == "img" for o in grp_sorted if o.get("origin"))
+        )
 
         base_id = min(co["ok"] for co in compact_offers) if compact_offers else f"item{cid + 1}"
         entry_id = base_id
@@ -1502,6 +1539,8 @@ def build_catalog_entries(clusters):
         }
         if card_origin:
             entry_obj["orig"] = card_origin
+            if card_orig_img:
+                entry_obj["orig_img"] = True
         entries.append(entry_obj)
 
     # Sort entries: matched multi-store items first (by store count desc), then in-stock, then id
@@ -1593,6 +1632,10 @@ def main():
     if ai_cache:
         print(f"[AI] 已載入 {len(ai_cache)} 筆 AI 商品整理緩存 ({AI_CACHE_PATH})")
 
+    vision_origin_cache = load_vision_origin_cache()
+    if vision_origin_cache:
+        print(f"[Vision] 已載入 {len(vision_origin_cache)} 筆包裝圖片產地緩存 ({VISION_ORIGIN_CACHE_PATH})")
+
     all_offers = []
     store_stats = {}
 
@@ -1601,7 +1644,7 @@ def main():
             offers = load_wanahong()
         else:
             offers = load_generic_store(store_name, fn)
-        enrich_offers(offers, ai_cache=ai_cache)
+        enrich_offers(offers, ai_cache=ai_cache, vision_origin_cache=vision_origin_cache)
 
         if args.scope == "mvp":
             filtered = []

@@ -125,6 +125,13 @@ def main():
             )
         except Exception as exc:
             print(f"[警告] AI 整理步驟異常（不影響重建）：{exc}", file=sys.stderr)
+        try:
+            run_step(
+                [sys.executable, "scripts/ai_vision_origin.py"],
+                "AI 圖片辨識出前一丁產地（有緩存自動跳過）",
+            )
+        except Exception as exc:
+            print(f"[警告] Vision 圖片產地辨識異常（不影響重建）：{exc}", file=sys.stderr)
 
     run_step(
         [sys.executable, "scripts/build_data.py", "--scope", args.scope],

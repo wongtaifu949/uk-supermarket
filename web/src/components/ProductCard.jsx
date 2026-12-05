@@ -173,8 +173,16 @@ export default function ProductCard({
                 <span className="badge badge-cat">{catInfo.label}</span>
               )}
               {item.orig && ORIGIN_META[item.orig] && (
-                <span className={`badge badge-origin ${ORIGIN_META[item.orig].cls}`}>
+                <span
+                  className={`badge badge-origin ${ORIGIN_META[item.orig].cls}`}
+                  title={
+                    item.orig_img
+                      ? "由 AI 識別商品包裝圖標示，實際產地請以店舖出貨為準"
+                      : "商店商品名稱已明確標示產地"
+                  }
+                >
                   {ORIGIN_META[item.orig].label}
+                  {item.orig_img ? "（依圖）" : ""}
                 </span>
               )}
               {pk > 1 && (
@@ -295,8 +303,16 @@ export default function ProductCard({
                   </span>
                   {isAnchorRow && <span className="anchor-tag">主店</span>}
                   {offer.orig && ORIGIN_META[offer.orig] && (
-                    <span className={`mini-origin-tag ${ORIGIN_META[offer.orig].cls}`}>
+                    <span
+                      className={`mini-origin-tag ${ORIGIN_META[offer.orig].cls}`}
+                      title={
+                        offer.orig_img
+                          ? "由 AI 識別商品包裝圖標示，實際產地請以店舖出貨為準"
+                          : "商店商品名稱已明確標示產地"
+                      }
+                    >
                       {ORIGIN_META[offer.orig].label}
+                      {offer.orig_img ? "（依圖）" : ""}
                     </span>
                   )}
                   {isCheapest && <span className="cheapest-tag">最平</span>}
