@@ -30,14 +30,23 @@ import build_data as bd  # noqa: E402
 DEMAE_RE = re.compile(r"出前一丁|demae|棒丁面|棒丁麵", re.I)
 VALID_ORIGS = {"hk", "jp", "eu", ""}
 
-VISION_PROMPT = """你是一位熟悉亞洲即食麵包裝的貨品鑑定專家。請只根據這張「日清 出前一丁 (Demae Ramen)」產品包裝照片上**肉眼清晰可見的視覺特徵**，判斷它的產地版本：
-- "hk": 包裝正面清晰印有「香港製造 / 香港制造」印章，或屬於經典香港版繁體中文「出前一丁」大字包裝（包裝以大型中文「出前一丁」為主標題，配英文口味副題）。
-- "jp": 屬於日本本土「日清食品 / 出前一丁」包裝（全版以日文平假名/片假名標示口味，例如「ごまラー油」、「九州とんこつ」等，無英文主標題）。
-- "eu": 屬於歐洲版 / 英文版「DEMAE RAMEN」包裝（正面以大字英文「DEMAE RAMEN」為主標題、無大字中文「出前一丁」，或印有歐盟 e 重量標誌 / 歐洲語言）。
-- "": 圖片模糊、只是文字占位圖、看不到正面包裝細節、或完全無法確定 —— **切勿猜測**，不肯定就留空 ""。
+VISION_PROMPT = """你是一位熟悉亞洲即食麵包裝的貨品鑑定專家。請只根據這張「日清 出前一丁 (Demae Ramen)」產品包裝照片上**肉眼清晰可見的視覺特徵**，謹慎判斷它的產地版本。
+
+⚠️ 重要警告（切勿誤判）：
+歐洲版（匈牙利／德國製，常見 100g）的「出前一丁」包裝正面**同樣印有大型中文「出前一丁」書法大字和清仔公仔**！
+因此，**絕不可單憑看到「出前一丁」四個中文字、清仔公仔或紅色 NISSIN 日清標誌就判為 "hk"**！
+
+請嚴格按以下標準分類：
+- "hk"（香港版／香港製造）：必須在包裝正面清晰見到以下**至少一項**視覺證據：
+  1. 清晰可見「香港製造」或「香港制造」印章（常見右上角黃色齒狀／星形／圓形印章）。若清楚見到此印章，即使包裝下方同時印有歐盟 "e" 重量標誌或多國語言小字（香港出口歐洲版常見），仍屬 "hk"；OR
+  2. 包裝正面除品牌名「出前一丁」與紅圈「日清」外，**清楚印有繁體中文口味名稱或中文產品說明**（例如：「麻油味」、「即食湯麵」、「附有「麻油」」、「雞蓉味」、「九州豬骨湯味」、「北海道味噌」、「黑蒜油」、「五香牛肉味」、「紅燒牛肉味」、「東京醬油」、「海鮮味」、「香辣麻油味」等）。
+  ⚠️ 若整張圖能辨認的中文字只有「出前一丁」（及「日清」），口味文字全為英文／歐洲文，且看不到「香港製造／香港制造」印章，**絕對不可輸出 "hk"**！
+- "jp"（日本本土版）：包裝正面以日文平假名／片假名標示口味（例如「ごまラー油」、「九州とんこつ」、「しょうゆ」），並配日文「日清食品」標誌，無英文主口味標題。
+- "eu"（歐洲版／歐盟製造）：包裝正面印有「出前一丁」或「DEMAE RAMEN」標題，配**純英文／歐洲語系口味名稱**（如 TONKOTSU、BEEF、CHICKEN、DUCK、SESAME、SPICY、JAPANESE CURRY、MISO、SOY 等），且**沒有「香港製造／香港制造」印章**、**沒有任何中文口味／產品說明字樣**（常見特徵：100g、e 重量標誌、綠黃色 V-Label 素食標誌、或法文／德文／荷蘭文說明）。
+- ""（無法確定）：圖片模糊／太小導致看不清印章與口味文字、全白或文字占位圖、只拍到外箱側面而無正面包裝細節、或任何不肯定情況 —— **切勿猜測**，一律留空 ""。
 
 只輸出純 JSON 物件：
-{"orig": "hk" | "jp" | "eu" | "", "reason": "15字內簡短中文依據"}"""
+{"has_hk_stamp": true | false, "has_zh_flavor": true | false, "orig": "hk" | "jp" | "eu" | "", "reason": "20字內簡短中文依據"}"""
 
 
 def load_vision_cache():
@@ -138,10 +147,17 @@ def classify_image_origin(api_key, model, mime_type, b64_data, prod_name):
                 parsed = parsed[0]
             if not isinstance(parsed, dict):
                 return "", "invalid json shape"
+            has_hk_stamp = bool(parsed.get("has_hk_stamp"))
+            has_zh_flavor = bool(parsed.get("has_zh_flavor"))
             orig = (parsed.get("orig") or "").strip().lower()
             reason = (parsed.get("reason") or "").strip()[:40]
             if orig not in VALID_ORIGS:
                 orig = ""
+            if orig == "hk" and not (has_hk_stamp or has_zh_flavor):
+                orig = ""
+                reason = f"{reason[:26]}（缺香港版視覺證據）" if reason else "缺香港製造印章或中文口味"
+            elif orig == "eu" and has_hk_stamp:
+                orig = "hk"
             return orig, reason
         except (requests.RequestException, json.JSONDecodeError, ValueError) as exc:
             if attempt == 3:
@@ -184,6 +200,7 @@ def main():
     parser.add_argument("--max-images", type=int, default=None, help="最多辨識圖片張數（測試用）")
     parser.add_argument("--model", default="gemini-3.5-flash-lite", help="Gemini 模型名稱")
     parser.add_argument("--delay", type=float, default=0.5, help="每張圖之間延遲秒數")
+    parser.add_argument("--refresh", action="store_true", help="忽略既有緩存，重新辨識全部候選圖片")
     args = parser.parse_args()
 
     api_key = ae.load_api_key()
@@ -191,7 +208,7 @@ def main():
         print("[Vision] 未偵測到 GEMINI_API_KEY（環境變數或 .env），略過圖片產地辨識。")
         return
 
-    cache = load_vision_cache()
+    cache = {} if args.refresh else load_vision_cache()
     candidates = collect_demae_candidates()
     pending = [(k, o) for k, o in candidates if k not in cache]
 
