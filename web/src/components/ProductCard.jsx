@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   ExternalLink,
   Scale,
@@ -52,6 +53,7 @@ export default function ProductCard({
   onAddToBasket,
   onUpdateBasketQty,
   isSpotlight = false,
+  anchorStore = "all",
 }) {
   const [imgError, setImgError] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -59,11 +61,16 @@ export default function ProductCard({
 
   useEffect(() => {
     if (!zoomOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     const onKey = (e) => {
       if (e.key === "Escape") setZoomOpen(false);
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKey);
+    };
   }, [zoomOpen]);
   const offers = visibleOffers || item.offers;
   const isMulti = offers.length >= 2;
@@ -83,6 +90,39 @@ export default function ProductCard({
       : null;
 
   const maxPct = Math.max(0, ...offers.map((o) => (o.sale ? o.pct : 0)));
+
+  let anchorComparison = null;
+  if (anchorStore !== "all" && offers.length >= 2) {
+    const anchorOffer =
+      offers.find((o) => o.s === anchorStore && o.st) ||
+      offers.find((o) => o.s === anchorStore);
+    const outsideInStock = offers.filter((o) => o.s !== anchorStore && o.st);
+    if (anchorOffer && anchorOffer.st && outsideInStock.length > 0) {
+      const bestOutsideOffer = outsideInStock.reduce((best, cur) =>
+        cur.p < best.p ? cur : best
+      );
+      const diff = bestOutsideOffer.p - anchorOffer.p;
+      const anchorLabel = STORE_META[anchorStore]?.label || anchorStore;
+      const outsideLabel =
+        STORE_META[bestOutsideOffer.s]?.label || bestOutsideOffer.s;
+      if (diff > 0.001) {
+        anchorComparison = {
+          cls: "badge-anchor-win",
+          text: `✅ ${anchorLabel} 最平（平 £${diff.toFixed(2)}）`,
+        };
+      } else if (diff < -0.001) {
+        anchorComparison = {
+          cls: "badge-anchor-lose",
+          text: `💡 ${outsideLabel} 平 £${Math.abs(diff).toFixed(2)}`,
+        };
+      } else {
+        anchorComparison = {
+          cls: "badge-anchor-tie",
+          text: "⚖️ 與外面同價",
+        };
+      }
+    }
+  }
 
   const handleShareItem = () => {
     const shareUrl = `${window.location.origin}${window.location.pathname}?item=${encodeURIComponent(item.id)}`;
@@ -202,14 +242,19 @@ export default function ProductCard({
             </p>
           )}
 
-          {(isMulti || crossStoreDiff || offers.some((o) => o.clr)) && (
+          {(isMulti || crossStoreDiff || anchorComparison || offers.some((o) => o.clr)) && (
             <div className="card-badges">
+              {anchorComparison && (
+                <span className={`badge ${anchorComparison.cls}`}>
+                  {anchorComparison.text}
+                </span>
+              )}
               {isMulti && (
                 <span className="badge badge-matched">
                   <Scale size={12} /> 跨店比價 · {offers.length} 間店
                 </span>
               )}
-              {crossStoreDiff && (
+              {crossStoreDiff && !anchorComparison && (
                 <span className="badge badge-save">差價高達 £{crossStoreDiff}</span>
               )}
               {offers.some((o) => o.clr) && (
@@ -234,18 +279,21 @@ export default function ProductCard({
             bestInStockPrice !== null &&
             Math.abs(offer.p - bestInStockPrice) < 0.001;
 
+          const isAnchorRow = anchorStore !== "all" && offer.s === anchorStore;
+
           return (
             <div
               key={`${offer.s}-${idx}`}
               className={`offer-row ${!offer.st ? "is-oos" : ""} ${
                 isCheapest ? "is-cheapest" : ""
-              }`}
+              } ${isAnchorRow ? "is-anchor-store" : ""}`}
             >
               <div className="offer-left">
                 <div className="offer-store-line">
                   <span className={`store-pill ${meta.badgeClass}`}>
                     {meta.label}
                   </span>
+                  {isAnchorRow && <span className="anchor-tag">主店</span>}
                   {offer.orig && ORIGIN_META[offer.orig] && (
                     <span className={`mini-origin-tag ${ORIGIN_META[offer.orig].cls}`}>
                       {ORIGIN_META[offer.orig].label}
@@ -340,35 +388,53 @@ export default function ProductCard({
         })}
       </div>
 
-      {zoomOpen && item.img && !imgError && (
-        <div
-          className="lightbox-backdrop"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setZoomOpen(false);
-          }}
-          role="dialog"
-          aria-modal="true"
-          aria-label={item.name}
-        >
-          <div className="lightbox-content">
-            <button
-              type="button"
-              className="lightbox-close"
-              onClick={() => setZoomOpen(false)}
-              aria-label="關閉放大圖片"
+      {zoomOpen &&
+        item.img &&
+        !imgError &&
+        createPortal(
+          <div
+            className="lightbox-backdrop"
+            onClick={() => setZoomOpen(false)}
+            role="dialog"
+            aria-modal="true"
+            aria-label={item.name}
+          >
+            <div
+              className="lightbox-content"
+              onClick={(e) => e.stopPropagation()}
             >
-              <X size={20} />
-            </button>
-            <img src={item.img} alt={item.name} className="lightbox-img" />
-            <div className="lightbox-caption">
-              <div className="lightbox-title">{item.name}</div>
-              {item.name_en && (
-                <div className="lightbox-subtitle">{item.name_en}</div>
-              )}
+              <button
+                type="button"
+                className="lightbox-close"
+                onClick={() => setZoomOpen(false)}
+                aria-label="關閉放大圖片"
+              >
+                <X size={20} />
+              </button>
+              <img
+                src={item.img}
+                alt={item.name}
+                className="lightbox-img"
+                onClick={() => setZoomOpen(false)}
+                title="點擊圖片或背景關閉"
+              />
+              <div className="lightbox-caption">
+                <div className="lightbox-title">{item.name}</div>
+                {item.name_en && (
+                  <div className="lightbox-subtitle">{item.name_en}</div>
+                )}
+              </div>
+              <button
+                type="button"
+                className="lightbox-close-bar"
+                onClick={() => setZoomOpen(false)}
+              >
+                關閉圖片
+              </button>
             </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
     </article>
   );
 }

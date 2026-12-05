@@ -117,16 +117,36 @@ function readInitialFiltersFromUrl() {
     const clr = params.get("clr") === "1";
     const noExp = params.get("no_exp") === "1";
     const matched = params.get("matched") === "1";
-    const storesParam = params.get("stores");
-    let stores = new Set(ALL_STORE_IDS);
-    if (storesParam) {
-      const parsed = storesParam
-        .split(",")
-        .map((s) => s.trim())
-        .filter((s) => ALL_STORE_IDS.includes(s));
-      if (parsed.length > 0) stores = new Set(parsed);
+    const storeParam = params.get("store");
+    let anchorStore = "all";
+    if (storeParam && ALL_STORE_IDS.includes(storeParam)) {
+      anchorStore = storeParam;
+    } else {
+      const storesParam = params.get("stores");
+      if (storesParam) {
+        const parsed = storesParam
+          .split(",")
+          .map((s) => s.trim())
+          .filter((s) => ALL_STORE_IDS.includes(s));
+        if (parsed.length === 1) anchorStore = parsed[0];
+      }
     }
-    return { tab, q, item, cat, pack, brand, sort, stock, clr, noExp, matched, stores };
+    const compareOutside = params.get("cmp") !== "0";
+    return {
+      tab,
+      q,
+      item,
+      cat,
+      pack,
+      brand,
+      sort,
+      stock,
+      clr,
+      noExp,
+      matched,
+      anchorStore,
+      compareOutside,
+    };
   } catch {
     return {
       tab: "search",
@@ -140,7 +160,8 @@ function readInitialFiltersFromUrl() {
       clr: false,
       noExp: false,
       matched: false,
-      stores: new Set(ALL_STORE_IDS),
+      anchorStore: "all",
+      compareOutside: true,
     };
   }
 }
@@ -155,7 +176,8 @@ export default function App() {
   const [rawQuery, setRawQuery] = useState(initFilters.q);
   const [debouncedQuery, setDebouncedQuery] = useState(initFilters.q);
   const [focusedItemId, setFocusedItemId] = useState(initFilters.item);
-  const [selectedStores, setSelectedStores] = useState(initFilters.stores);
+  const [anchorStore, setAnchorStore] = useState(initFilters.anchorStore);
+  const [compareOutside, setCompareOutside] = useState(initFilters.compareOutside);
   const [selectedCat, setSelectedCat] = useState(initFilters.cat);
   const [selectedPack, setSelectedPack] = useState(initFilters.pack);
   const [selectedBrand, setSelectedBrand] = useState(initFilters.brand);
@@ -210,8 +232,9 @@ export default function App() {
       if (hideClearance) params.set("clr", "1");
       if (hideExpiredOnly) params.set("no_exp", "1");
       if (onlyMatched) params.set("matched", "1");
-      if (selectedStores.size < ALL_STORE_IDS.length) {
-        params.set("stores", Array.from(selectedStores).join(","));
+      if (anchorStore !== "all") {
+        params.set("store", anchorStore);
+        if (!compareOutside) params.set("cmp", "0");
       }
       const qs = params.toString();
       const nextUrl = qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
@@ -231,7 +254,8 @@ export default function App() {
     hideClearance,
     hideExpiredOnly,
     onlyMatched,
-    selectedStores,
+    anchorStore,
+    compareOutside,
   ]);
 
   useEffect(() => {
@@ -269,7 +293,19 @@ export default function App() {
   // Reset pagination when filters change
   useEffect(() => {
     setVisibleCount(PAGE_SIZE);
-  }, [activeTab, selectedStores, selectedCat, selectedPack, selectedBrand, onlyInStock, hideClearance, hideExpiredOnly, onlyMatched, sortBy]);
+  }, [
+    activeTab,
+    anchorStore,
+    compareOutside,
+    selectedCat,
+    selectedPack,
+    selectedBrand,
+    onlyInStock,
+    hideClearance,
+    hideExpiredOnly,
+    onlyMatched,
+    sortBy,
+  ]);
 
   const handleTabChange = (tab) => {
     setActiveTab(tab);
@@ -280,20 +316,12 @@ export default function App() {
     }
   };
 
-  const toggleStore = (storeId) => {
-    setSelectedStores((prev) => {
-      const next = new Set(prev);
-      if (next.has(storeId)) {
-        if (next.size > 1) next.delete(storeId);
-      } else {
-        next.add(storeId);
-      }
-      return next;
-    });
-  };
-
-  const selectAllStores = () => {
-    setSelectedStores(new Set(STORES.map((s) => s.id)));
+  const handleSelectStore = (storeId) => {
+    if (storeId === "all") {
+      setAnchorStore("all");
+      return;
+    }
+    setAnchorStore((prev) => (prev === storeId ? "all" : storeId));
   };
 
   const parsedGroups = useMemo(
@@ -327,23 +355,37 @@ export default function App() {
         continue;
       }
 
-      // Filter individual offers according to store, stock, clearance, and active tab
+      // Filter individual offers: Store-first mode keeps anchor store + competing outside offers
       const validOffers = [];
+      let hasAnchorOffer = anchorStore === "all";
       for (let j = 0; j < item.offers.length; j++) {
         const o = item.offers[j];
-        if (!selectedStores.has(o.s)) continue;
+        const isAnchor = anchorStore !== "all" && o.s === anchorStore;
+        if (anchorStore !== "all" && !compareOutside && !isAnchor) continue;
         if (onlyInStock && !o.st) continue;
-        if (activeTab === "clearance") {
-          if (!o.clr) continue;
-          if (hideExpiredOnly && o.exp) continue;
+
+        if (anchorStore === "all" || isAnchor) {
+          if (activeTab === "clearance") {
+            if (!o.clr) continue;
+            if (hideExpiredOnly && o.exp) continue;
+          } else {
+            if (hideClearance && o.clr) continue;
+            if (activeTab === "sale" && !o.sale) continue;
+          }
         } else {
-          if (hideClearance && o.clr) continue;
-          if (activeTab === "sale" && !o.sale) continue;
+          // Outside offers in anchor mode: respect stock & clearance visibility so you see true competing prices
+          if (activeTab === "clearance") {
+            if (hideExpiredOnly && o.exp) continue;
+          } else if (hideClearance && o.clr) {
+            continue;
+          }
         }
+
+        if (isAnchor) hasAnchorOffer = true;
         validOffers.push(o);
       }
 
-      if (validOffers.length === 0) continue;
+      if (!hasAnchorOffer || validOffers.length === 0) continue;
       if (onlyMatched && validOffers.length < 2) continue;
 
       // Compute sorting metrics
@@ -409,7 +451,8 @@ export default function App() {
     selectedBrand,
     parsedGroups,
     debouncedQuery,
-    selectedStores,
+    anchorStore,
+    compareOutside,
     onlyInStock,
     hideClearance,
     hideExpiredOnly,
@@ -495,7 +538,8 @@ export default function App() {
     setOnlyMatched(false);
     setHideClearance(false);
     setHideExpiredOnly(false);
-    setSelectedStores(new Set(ALL_STORE_IDS));
+    setAnchorStore("all");
+    setCompareOutside(true);
     setOnlyInStock(true);
   };
 
@@ -606,6 +650,7 @@ export default function App() {
                 basketQty={basket[String(focusedItem.id)] || 0}
                 onAddToBasket={handleAddToBasket}
                 onUpdateBasketQty={handleUpdateBasketQty}
+                anchorStore={anchorStore}
                 isSpotlight
               />
             ) : (
@@ -663,27 +708,25 @@ export default function App() {
         <section className="filters-panel">
           <div className="filter-group">
             <span className="filter-label">
-              <Store size={14} /> 店舖篩選：
+              <Store size={14} /> 以舖頭出發：
             </span>
             <div className="pill-list">
               <button
                 type="button"
-                className={`filter-pill ${
-                  selectedStores.size === STORES.length ? "active" : ""
-                }`}
-                onClick={selectAllStores}
+                className={`filter-pill ${anchorStore === "all" ? "active" : ""}`}
+                onClick={() => handleSelectStore("all")}
               >
-                全部店舖
+                全部 6 間店
               </button>
               {STORES.map((s) => {
-                const active = selectedStores.has(s.id);
+                const active = anchorStore === s.id;
                 const count = catalog?.meta?.stores?.[s.id]?.total;
                 return (
                   <button
                     key={s.id}
                     type="button"
                     className={`filter-pill ${active ? "active" : ""}`}
-                    onClick={() => toggleStore(s.id)}
+                    onClick={() => handleSelectStore(s.id)}
                   >
                     {s.label}
                     {count !== undefined && (
@@ -694,6 +737,35 @@ export default function App() {
               })}
             </div>
           </div>
+
+          {anchorStore !== "all" && (
+            <div className="anchor-compare-bar">
+              <span className="anchor-status-text">
+                🏬 正在以{" "}
+                <strong>
+                  {STORES.find((s) => s.id === anchorStore)?.label || anchorStore}
+                </strong>{" "}
+                為主店睇貨
+              </span>
+              <div className="anchor-actions">
+                <label className={`toggle-chip ${compareOutside ? "on-accent" : ""}`}>
+                  <input
+                    type="checkbox"
+                    checked={compareOutside}
+                    onChange={(e) => setCompareOutside(e.target.checked)}
+                  />
+                  <Scale size={13} /> 同時顯示其餘 5 間店同款價錢
+                </label>
+                <button
+                  type="button"
+                  className="anchor-reset-btn"
+                  onClick={() => setAnchorStore("all")}
+                >
+                  睇返全部店舖
+                </button>
+              </div>
+            </div>
+          )}
 
           <div className="filter-group">
             <span className="filter-label">
@@ -912,6 +984,7 @@ export default function App() {
                   basketQty={basket[String(entry.item.id)] || 0}
                   onAddToBasket={handleAddToBasket}
                   onUpdateBasketQty={handleUpdateBasketQty}
+                  anchorStore={anchorStore}
                 />
               ))}
             </div>
