@@ -22,6 +22,7 @@ const STORE_BADGE_CLASS = {
   "Starry Mart": "store-sm",
   HiYou: "store-hiyou",
   "Fabulous Store": "store-fb",
+  "Korea Foods": "store-kf",
 };
 
 export default function BasketDrawer({
@@ -121,7 +122,7 @@ export default function BasketDrawer({
               <p>你嘅格價清單暫時係空嘅</p>
               <span>
                 喺任何商品卡片按 <strong>「+ 加入清單」</strong>，就會自動幫你計晒
-                6 間超市嘅貨價、運費同差幾多免運！
+                7 間超市嘅貨價、運費同差幾多免運！
               </span>
             </div>
           ) : (
@@ -129,7 +130,7 @@ export default function BasketDrawer({
               {/* Section 1: 4 Store Comparison */}
               <section className="drawer-section">
                 <div className="section-heading">
-                  <span>六間店「單店買齊」連運費總計</span>
+                  <span>七間店「單店買齊」連運費總計</span>
                   <span className="section-meta">
                     清單共 {evaluation.totalDistinct} 款（{evaluation.totalUnits} 件）
                   </span>

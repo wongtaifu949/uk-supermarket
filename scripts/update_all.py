@@ -25,6 +25,7 @@ SCRAPERS = {
     "starrymart": "scrapers/fetch_starrymart.py",
     "hiyou": "scrapers/fetch_hiyou.py",
     "fabulous": "scrapers/fetch_fabulous.py",
+    "koreafoods": "scrapers/fetch_koreafoods.py",
 }
 
 
@@ -53,8 +54,8 @@ def main():
     parser.add_argument("--max-pages", type=int, default=None, help="每間店最多抓取頁數（測試用）")
     parser.add_argument(
         "--stores",
-        default="wanahong,orientalmart,waso,starrymart,hiyou,fabulous",
-        help="要更新的商店（逗號分隔：wanahong,orientalmart,waso,starrymart,hiyou,fabulous）",
+        default="wanahong,orientalmart,waso,starrymart,hiyou,fabulous,koreafoods",
+        help="要更新的商店（逗號分隔：wanahong,orientalmart,waso,starrymart,hiyou,fabulous,koreafoods）",
     )
     parser.add_argument("--skip-scrape", action="store_true", help="跳過爬蟲，直接由現有 CSV 重建 JSON")
     parser.add_argument("--skip-ai", action="store_true", help="跳過 AI 商品整理步驟")
@@ -100,7 +101,7 @@ def main():
                         raise
         else:
             print(f"並行啟動 {len(jobs)} 間商店爬蟲 (scope={args.scope})...")
-            with ThreadPoolExecutor(max_workers=min(6, len(jobs))) as pool:
+            with ThreadPoolExecutor(max_workers=min(7, len(jobs))) as pool:
                 future_map = {
                     pool.submit(run_step, cmd, f"抓取 {key} ({args.scope})", True): key
                     for key, cmd in jobs

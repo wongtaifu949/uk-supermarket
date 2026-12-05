@@ -5,6 +5,7 @@ export const STORE_IDS = [
   "Starry Mart",
   "HiYou",
   "Fabulous Store",
+  "Korea Foods",
 ];
 
 export const STORE_LABELS = {
@@ -14,6 +15,7 @@ export const STORE_LABELS = {
   "Starry Mart": "Starry Mart",
   HiYou: "HiYou",
   "Fabulous Store": "Fabulous Store",
+  "Korea Foods": "Korea Foods",
 };
 
 export const REGIONS = [
@@ -57,6 +59,11 @@ export const SHIPPING_RULES = {
     threshold: 50,
     isHardMinimum: false,
     note: "全英滿 £50 免運（北愛爾蘭 £100）；未滿 £50 估算標準乾貨運費約 £5.99，實際以結帳頁為準",
+  },
+  "Korea Foods": {
+    threshold: 55,
+    isHardMinimum: false,
+    note: "Zone A（英國本土乾貨 27kg 內）滿 £55 免運；未滿 £55 標準運費 £7.99",
   },
 };
 
@@ -191,6 +198,21 @@ export function calculateStoreShipping(storeId, subtotal, region = "uk") {
 
   if (storeId === "Fabulous Store") {
     const fee = cleanSubtotal >= 50 ? 0 : 5.99;
+    return {
+      threshold,
+      fee,
+      isFree: fee === 0,
+      underMin: false,
+      isHardMinimum: false,
+      noFreeThreshold: false,
+      remaining,
+      progressPct,
+      note: rule.note,
+    };
+  }
+
+  if (storeId === "Korea Foods") {
+    const fee = cleanSubtotal >= 55 ? 0 : 7.99;
     return {
       threshold,
       fee,

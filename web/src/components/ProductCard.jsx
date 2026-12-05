@@ -23,6 +23,7 @@ const STORE_META = {
   "Starry Mart": { label: "Starry Mart", badgeClass: "store-sm" },
   HiYou: { label: "HiYou", badgeClass: "store-hiyou" },
   "Fabulous Store": { label: "Fabulous Store", badgeClass: "store-fb" },
+  "Korea Foods": { label: "Korea Foods", badgeClass: "store-kf" },
 };
 
 const CAT_META = {

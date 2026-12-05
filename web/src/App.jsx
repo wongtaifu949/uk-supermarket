@@ -36,6 +36,7 @@ const STORES = [
   { id: "Starry Mart", label: "Starry Mart" },
   { id: "HiYou", label: "HiYou" },
   { id: "Fabulous Store", label: "Fabulous Store" },
+  { id: "Korea Foods", label: "Korea Foods" },
 ];
 
 const CATEGORIES = [
@@ -554,7 +555,7 @@ export default function App() {
                 <span className="title-tag">BETA</span>
               </h1>
               <p className="app-subtitle">
-                即食麵 · 薯片飲品 · 打邊爐湯底 · 煲湯乾料 · 豉油調味 · 臨期清貨（華南行 · Oriental Mart · Waso · Starry Mart · HiYou · Fabulous Store）
+                即食麵 · 薯片飲品 · 打邊爐湯底 · 煲湯乾料 · 豉油調味 · 臨期清貨（華南行 · Oriental Mart · Waso · Starry Mart · HiYou · Fabulous Store · Korea Foods）
               </p>
             </div>
             <div className="meta-badges">
@@ -716,7 +717,7 @@ export default function App() {
                 className={`filter-pill ${anchorStore === "all" ? "active" : ""}`}
                 onClick={() => handleSelectStore("all")}
               >
-                全部 6 間店
+                全部 7 間店
               </button>
               {STORES.map((s) => {
                 const active = anchorStore === s.id;
@@ -754,7 +755,7 @@ export default function App() {
                     checked={compareOutside}
                     onChange={(e) => setCompareOutside(e.target.checked)}
                   />
-                  <Scale size={13} /> 同時顯示其餘 5 間店同款價錢
+                  <Scale size={13} /> 同時顯示其餘 6 間店同款價錢
                 </label>
                 <button
                   type="button"
@@ -914,7 +915,7 @@ export default function App() {
           <div className="clearance-banner">
             <div>
               <strong>🏷️ 臨期 / 清貨尋寶專區：</strong>
-              集合六間超市所有標示 <code>Best Before</code>、臨期或已過最佳食用日期嘅特價減價貨（含全店各類食品）。落單前請留意每行標示嘅 BBE 日期！
+              集合七間超市所有標示 <code>Best Before</code>、臨期或已過最佳食用日期嘅特價減價貨（含全店各類食品）。落單前請留意每行標示嘅 BBE 日期！
             </div>
           </div>
         )}
@@ -959,7 +960,7 @@ export default function App() {
 
         {/* Loading / Error / Empty / Grid */}
         {loading ? (
-          <div className="state-box">正在載入六間英國亞超商品資料庫...</div>
+          <div className="state-box">正在載入七間英國亞超商品資料庫...</div>
         ) : error ? (
           <div className="state-box error">{error}</div>
         ) : filteredResults.length === 0 ? (
@@ -1025,7 +1026,7 @@ export default function App() {
               className="floating-open-btn"
               onClick={() => setBasketOpen(true)}
             >
-              <span>比對 6 間店連運費總計</span>
+              <span>比對 7 間店連運費總計</span>
               <ArrowRight size={15} />
             </button>
           </div>

@@ -38,6 +38,7 @@ STORE_FILES = [
     ("Starry Mart", "starrymart_products.csv"),
     ("HiYou", "hiyou_products.csv"),
     ("Fabulous Store", "fabulous_products.csv"),
+    ("Korea Foods", "koreafoods_products.csv"),
 ]
 
 # Compact Traditional -> Simplified Chinese character mapping for search & matching normalization
@@ -557,6 +558,7 @@ ORIGIN_PATTERNS = [
     )),
     ("eu", re.compile(
         r"歐盟版|欧盟版|歐洲版|欧洲版|德國版|德国版|匈牙利"
+        r"|\(eu\)"
         r"|\beu\s*(?:ver|version|edition)\b"
         r"|\beurope(?:an)?\s*(?:ver|version|edition)\b"
         r"|\bmade\s*in\s*(?:eu|hungary|germany)\b",
@@ -785,12 +787,12 @@ def classify_mvp_category(o):
     rc = to_simplified(o["raw_cats"]).lower()
     combined = f"{nm} {rc}"
 
-    # Hard exclusions: non-food / appliances / kitchenware / frozen goods (dry-goods focus; frozen clearance stays via clearance_other)
+    # Hard exclusions: non-food / cosmetics / appliances / kitchenware / frozen goods (dry-goods focus; frozen clearance stays via clearance_other)
     if re.search(
-        r"\b(kitchen|appliance|tableware|stationery|beauty|skincare|plush|toy|figure|vape|pet|cooker|chopstick|spoon|mug|thermos|bottle\s*opener)\b"
+        r"\b(kitchen|appliance|tableware|stationery|beauty|skincare|cosmetics|non[\s-]*food|household|personal\s*care|plush|toy|figure|vape|pet|cooker|chopstick|spoon|mug|thermos|bottle\s*opener)\b"
         r"|家庭电器|厨房设备|烹饪用具|生活杂货|文具|护肤|玩具|冷冻食品|冷冻蔬菜",
         rc,
-    ) or re.search(r"❄️|\b(rice\s*cooker|electric\s*pot|saucepan|frying\s*pan|wok|chopstick|spoon)\b|电锅|汤锅|炒锅|餐具|厨具|冷冻食品|冷冻蔬菜", nm):
+    ) or re.search(r"❄️|\b(rice\s*cooker|electric\s*pot|saucepan|frying\s*pan|wok|chopstick|spoon|mask\s*sheet|sheet\s*mask|serum|heat\s*pack)\b|电锅|汤锅|炒锅|餐具|厨具|冷冻食品|冷冻蔬菜", nm):
         return None
 
     # Exclude drinking alcohol (allow mirin / cooking wine in sauces)
