@@ -763,6 +763,11 @@ body {
   color: #0f766e;
 }
 
+.store-fb {
+  background: #fce7f3;
+  color: #be185d;
+}
+
 .cheapest-tag {
   font-size: 0.68rem;
   font-weight: 700;

@@ -36,6 +36,7 @@ STORE_FILES = [
     ("Waso", "waso_products.csv"),
     ("Starry Mart", "starrymart_products.csv"),
     ("HiYou", "hiyou_products.csv"),
+    ("Fabulous Store", "fabulous_products.csv"),
 ]
 
 # Compact Traditional -> Simplified Chinese character mapping for search & matching normalization
@@ -213,7 +214,7 @@ TRAD_TO_SIMP = str.maketrans({
 CJK_RE = re.compile(r"[\u4e00-\u9fff]")
 CLEARANCE_RE = re.compile(
     r"(?:\bbest\s*before\b|\bpast\s*best\b|\bbbe\b|\bshort\s*date\b|\bclearance\b"
-    r"|已過最佳|最佳食用日期|臨期|临期|清貨|清货)",
+    r"|已過最佳|最佳食用日期|臨期|临期|清貨|清货|即期特惠|即期良品)",
     re.I,
 )
 EXPIRED_RE = re.compile(r"(?:\bpast\s*best\b|已過最佳)", re.I)
@@ -661,6 +662,12 @@ def extract_bbe_label(text, is_expired=False):
     )
     if m:
         return m.group(1).strip()
+    m_zh = re.search(
+        r"(?:賞味期|赏味期)\s*[:：\-]?\s*([0-9A-Za-z\s/\-.]{3,20}?)(?=[）\)\],，]|$)",
+        text,
+    )
+    if m_zh:
+        return m_zh.group(1).strip()
     if is_expired:
         return "已過最佳食用期"
     return ""
@@ -777,12 +784,12 @@ def classify_mvp_category(o):
     rc = to_simplified(o["raw_cats"]).lower()
     combined = f"{nm} {rc}"
 
-    # Hard exclusions: non-food / appliances / kitchenware
+    # Hard exclusions: non-food / appliances / kitchenware / frozen goods (dry-goods focus; frozen clearance stays via clearance_other)
     if re.search(
         r"\b(kitchen|appliance|tableware|stationery|beauty|skincare|plush|toy|figure|vape|pet|cooker|chopstick|spoon|mug|thermos|bottle\s*opener)\b"
-        r"|家庭电器|厨房设备|烹饪用具|生活杂货|文具|护肤|玩具",
+        r"|家庭电器|厨房设备|烹饪用具|生活杂货|文具|护肤|玩具|冷冻食品|冷冻蔬菜",
         rc,
-    ) or re.search(r"\b(rice\s*cooker|electric\s*pot|saucepan|frying\s*pan|wok|chopstick|spoon)\b|电锅|汤锅|炒锅|餐具|厨具", nm):
+    ) or re.search(r"❄️|\b(rice\s*cooker|electric\s*pot|saucepan|frying\s*pan|wok|chopstick|spoon)\b|电锅|汤锅|炒锅|餐具|厨具|冷冻食品|冷冻蔬菜", nm):
         return None
 
     # Exclude drinking alcohol (allow mirin / cooking wine in sauces)

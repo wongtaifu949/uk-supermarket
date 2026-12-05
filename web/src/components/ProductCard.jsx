@@ -21,6 +21,7 @@ const STORE_META = {
   Waso: { label: "Waso", badgeClass: "store-waso" },
   "Starry Mart": { label: "Starry Mart", badgeClass: "store-sm" },
   HiYou: { label: "HiYou", badgeClass: "store-hiyou" },
+  "Fabulous Store": { label: "Fabulous Store", badgeClass: "store-fb" },
 };
 
 const CAT_META = {

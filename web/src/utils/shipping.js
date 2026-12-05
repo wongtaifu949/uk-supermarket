@@ -4,6 +4,7 @@ export const STORE_IDS = [
   "Waso",
   "Starry Mart",
   "HiYou",
+  "Fabulous Store",
 ];
 
 export const STORE_LABELS = {
@@ -12,6 +13,7 @@ export const STORE_LABELS = {
   Waso: "Waso",
   "Starry Mart": "Starry Mart",
   HiYou: "HiYou",
+  "Fabulous Store": "Fabulous Store",
 };
 
 export const REGIONS = [
@@ -50,6 +52,11 @@ export const SHIPPING_RULES = {
     isHardMinimum: false,
     noFreeThreshold: true,
     note: "全英乾貨 DPD 標準速遞劃一 £6.50（26kg 內，無免運門檻）",
+  },
+  "Fabulous Store": {
+    threshold: 50,
+    isHardMinimum: false,
+    note: "全英滿 £50 免運（北愛爾蘭 £100）；未滿 £50 估算標準乾貨運費約 £5.99，實際以結帳頁為準",
   },
 };
 
@@ -169,6 +176,21 @@ export function calculateStoreShipping(storeId, subtotal, region = "uk") {
     else if (cleanSubtotal < 25) fee = 3.99;
     else fee = 5.99;
 
+    return {
+      threshold,
+      fee,
+      isFree: fee === 0,
+      underMin: false,
+      isHardMinimum: false,
+      noFreeThreshold: false,
+      remaining,
+      progressPct,
+      note: rule.note,
+    };
+  }
+
+  if (storeId === "Fabulous Store") {
+    const fee = cleanSubtotal >= 50 ? 0 : 5.99;
     return {
       threshold,
       fee,
